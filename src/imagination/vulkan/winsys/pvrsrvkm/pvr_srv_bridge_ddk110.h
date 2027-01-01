@@ -131,7 +131,21 @@ _Static_assert(sizeof(struct ddk110_out_rgxkickta3d) == 20,
                "DDK 1.10 RGXKickTA3D output ABI");
 
 #define DDK110_BRIDGE_RGXCMP_RGXCREATECOMPUTECONTEXT 0U
+#define DDK110_BRIDGE_RGXCMP_RGXDESTROYCOMPUTECONTEXT 1U
 #define DDK110_BRIDGE_RGXCMP_RGXKICKCDM 2U
+
+struct ddk110_in_rgxdestroycomputecontext {
+   uint64_t hComputeContext;
+} __attribute__((packed));
+
+struct ddk110_out_rgxdestroycomputecontext {
+   int32_t eError;
+} __attribute__((packed));
+
+_Static_assert(sizeof(struct ddk110_in_rgxdestroycomputecontext) == 8,
+               "DDK 1.10 RGXDestroyComputeContext input ABI");
+_Static_assert(sizeof(struct ddk110_out_rgxdestroycomputecontext) == 4,
+               "DDK 1.10 RGXDestroyComputeContext output ABI");
 
 struct ddk110_in_rgxcreatecomputecontext {
    uint32_t ui32Priority;
