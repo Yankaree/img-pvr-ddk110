@@ -104,6 +104,28 @@ _Static_assert(offsetof(struct ddk110_fwif_cmd_3d, max_deadline_ms) == 0x290,
 _Static_assert(sizeof(struct ddk110_fwif_cmd_3d) == 0x298,
                "DDK 1.10 CMD3D size");
 
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, isp_bgobjdepth) == 0x08,
+               "DDK 1.10 transfer BGOBJDEPTH offset");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, usc_pixel_output_ctrl) == 0x10,
+               "DDK 1.10 transfer pixel output offset");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, usc_clear_register) == 0x18,
+               "DDK 1.10 transfer clear-register array offset");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, pds_bgnd0_base) == 0x38,
+               "DDK 1.10 transfer PDS background 0 offset");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, pds_bgnd3_sizeinfo) == 0x50,
+               "DDK 1.10 transfer PDS background 3 offset");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, tpu_border_colour_table) == 0x58,
+               "DDK 1.10 transfer TPU border table offset");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, isp_render) == 0x68,
+               "DDK 1.10 transfer ISP render offset");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, isp_mtile_size) == 0x70,
+               "DDK 1.10 transfer MTILE size offset");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, isp_pixel_base) == 0x80,
+               "DDK 1.10 transfer pixel base offset");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, isp_rgn) == 0x98,
+               "DDK 1.10 transfer RGN offset");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, event_pixel_pds_info) == 0xa8,
+               "DDK 1.10 transfer event PDS info offset");
 _Static_assert(offsetof(struct ddk110_fwif_transfer_regs, pbe_wordx_mrty) == 0xc0,
                "DDK 1.10 transfer PBE array offset");
 _Static_assert(sizeof(struct ddk110_fwif_transfer_regs) == 0x108,
