@@ -88,8 +88,10 @@ def main() -> int:
         ("RGXTA3D", "RGXCREATERENDERCONTEXT", ta3d, "PVRSRV_BRIDGE_RGXTA3D_CMD_FIRST"),
         ("RGXTA3D", "RGXKICKTA3D", ta3d, "PVRSRV_BRIDGE_RGXTA3D_CMD_FIRST"),
         ("RGXCMP", "RGXCREATECOMPUTECONTEXT", cmp, "PVRSRV_BRIDGE_RGXCMP_CMD_FIRST"),
+        ("RGXCMP", "RGXDESTROYCOMPUTECONTEXT", cmp, "PVRSRV_BRIDGE_RGXCMP_CMD_FIRST"),
         ("RGXCMP", "RGXKICKCDM", cmp, "PVRSRV_BRIDGE_RGXCMP_CMD_FIRST"),
         ("RGXTQ", "RGXCREATETRANSFERCONTEXT", tq, "PVRSRV_BRIDGE_RGXTQ_CMD_FIRST"),
+        ("RGXTQ", "RGXDESTROYTRANSFERCONTEXT", tq, "PVRSRV_BRIDGE_RGXTQ_CMD_FIRST"),
         ("RGXTQ", "RGXSUBMITTRANSFER", tq, "PVRSRV_BRIDGE_RGXTQ_CMD_FIRST"),
     ]:
         old_value = macro_value(legacy_source, f"PVRSRV_BRIDGE_{group}_{function}", first_macro)
@@ -158,8 +160,10 @@ def main() -> int:
             {"ui32StaticComputecontextStateSize", "psStaticComputecontextState",
              "ui32PackedCCBSizeU88"},
             "DDK 1.11 compute-context create adds static state and packed CCB size")
-    require("struct ddk110_in_rgxcreatecomputecontext" in ddk110_bridge,
-            "production compute-context bridge uses DDK 1.10 payload")
+    require("struct ddk110_in_rgxcreatecomputecontext" in ddk110_bridge
+            and "struct ddk110_in_rgxdestroycomputecontext" in ddk110_bridge
+            and "struct ddk110_in_rgxkickcdm" in ddk110_bridge,
+            "production compute create/destroy/kick bridge payloads are modeled")
     old_cdm = ddk110_fields(cmp, "PVRSRV_BRIDGE_IN_RGXKICKCDM")
     new_cdm = ddk111_fields(ddk111, "in", "rgxkickcdm")
     require("ssRobustnessResetReason" in old_cdm - new_cdm,
