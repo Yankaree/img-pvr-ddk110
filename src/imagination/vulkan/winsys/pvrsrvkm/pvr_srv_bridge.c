@@ -49,6 +49,7 @@
 #include "pvr_srv.h"
 #include "pvr_srv_bridge.h"
 #include "pvr_srv_bridge_ddk111.h"
+#include "pvr_srv_bridge_ddk110.h"
 #include "pvr_types.h"
 #include "util/log.h"
 #include "util/macros.h"
@@ -796,16 +797,20 @@ VkResult pvr_srv_rgx_create_transfer_context(int fd,
                                              void **const usc_pmr_out,
                                              void **const transfer_context_out)
 {
-   struct ddk111_in_rgxcreatetransfercontext in = {
+   /* DDK 1.10's generated bridge input has no packed-CCB-size field. */
+   struct ddk110_in_rgxcreatetransfercontext in = {
       .ui32Priority = priority,
       .ui32FrameworkCmdize = RF_CMD_SIZE(reset_framework_cmd_size),
       .psFrameworkCmd = RF_CMD(reset_framework_cmd_size, reset_framework_cmd),
       .hPrivData = h64(priv_data),
-      .ui32PackedCCBSizeU8888 = ddk111_ccb_sizes(packed_ccb_size_u8888, 2),
    };
-   struct ddk111_out_rgxcreatetransfercontext out = {
+   struct ddk110_out_rgxcreatetransfercontext out = {
       .eError = PVR_SRV_ERROR_BRIDGE_CALL_FAILED,
    };
+
+   (void)packed_ccb_size_u8888;
+   (void)context_flags;
+   (void)robustness_address;
 
    int result = CALL(fd,
                      PVR_SRV_BRIDGE_RGXTQ,
@@ -820,37 +825,13 @@ VkResult pvr_srv_rgx_create_transfer_context(int fd,
 
    if (cli_pmr_out)
       *cli_pmr_out = NULL;
-
    if (usc_pmr_out)
       *usc_pmr_out = NULL;
 
    *transfer_context_out = h_ptr(out.hTransferContext);
-
    return VK_SUCCESS;
 }
 
-void pvr_srv_rgx_destroy_transfer_context(int fd, void *transfer_context)
-{
-   struct ddk111_in_rgxdestroytransfercontext in = {
-      .hTransferContext = h64(transfer_context),
-   };
-   struct ddk111_out_rgxdestroytransfercontext out = {
-      .eError = PVR_SRV_ERROR_BRIDGE_CALL_FAILED,
-   };
-
-   int result = CALL_DESTROY(fd,
-                     PVR_SRV_BRIDGE_RGXTQ,
-                     DDK111_BRIDGE_RGXTQ_RGXDESTROYTRANSFERCONTEXT,
-                     &in,
-                     &out);
-   if (result || out.eError != PVR_SRV_OK) {
-      vk_bridge_err(VK_ERROR_UNKNOWN,
-                    "PVR_SRV_BRIDGE_RGXTQ_RGXDESTROYTRANSFERCONTEXT",
-                    out);
-   }
-}
-
-/* 1.11 takes client fences per prepare too (none here) and a cache-op sequence number. */
 VkResult pvr_srv_rgx_submit_transfer2(int fd,
                                       void *transfer_context,
                                       uint32_t prepare_count,
