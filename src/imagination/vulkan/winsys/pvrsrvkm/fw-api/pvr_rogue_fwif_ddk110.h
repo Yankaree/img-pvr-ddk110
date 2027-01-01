@@ -228,6 +228,8 @@ _Static_assert(sizeof(struct ddk110_fwif_cmd_transfer) == 0x110, "CMDTRANSFER si
 _Static_assert(offsetof(struct ddk110_fwif_cmd_compute, regs_cswitch) == 0x38, "CMD_COMPUTE CSwitch offset");
 _Static_assert(offsetof(struct ddk110_fwif_cmd_compute, usrm_config) == 0x70, "CMD_COMPUTE USRM config offset");
 _Static_assert(offsetof(struct ddk110_fwif_cmd_compute, flags) == 0x80, "CMD_COMPUTE flags offset");
+_Static_assert(offsetof(struct ddk110_fwif_cmd_compute, max_deadline_ms) == 0x84, "CMD_COMPUTE deadline offset");
+_Static_assert(offsetof(struct ddk110_fwif_cmd_compute, frame_num) == 0x88, "CMD_COMPUTE frame number offset");
 _Static_assert(sizeof(struct ddk110_fwif_cmd_compute) == 0x90, "CMD_COMPUTE size");
 
 #endif
