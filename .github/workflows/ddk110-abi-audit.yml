@@ -1,0 +1,35 @@
+name: DDK 1.10 ABI audit
+
+on:
+  push:
+    branches:
+      - '**'
+    paths:
+      - 'src/imagination/vulkan/winsys/pvrsrvkm/pvr_srv_bridge_ddk111.h'
+      - 'ci/audit_ddk_abi.py'
+      - '.github/workflows/ddk110-abi-audit.yml'
+  pull_request:
+    paths:
+      - 'src/imagination/vulkan/winsys/pvrsrvkm/pvr_srv_bridge_ddk111.h'
+      - 'ci/audit_ddk_abi.py'
+      - '.github/workflows/ddk110-abi-audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ddk110-abi-audit-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Compare pinned DDK 1.10 reference with DDK 1.11 declarations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Run ABI source-layout audit
+        run: python3 ci/audit_ddk_abi.py
