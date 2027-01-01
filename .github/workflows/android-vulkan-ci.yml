@@ -31,7 +31,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  build-ddk111:
     name: Build baseline DDK 1.11 (${{ matrix.arch_label }})
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -115,7 +115,7 @@ jobs:
           ninja --version
           llvm-config-20 --version
 
-      - name: Build Android Vulkan driver
+      - name: Build Android Vulkan driver (DDK 1.11)
         shell: bash
         env:
           ARCHES: ${{ matrix.arch }}
@@ -125,10 +125,129 @@ jobs:
           test -s "dist/"*.zip
           sha256sum dist/*.zip > dist/SHA256SUMS
 
-      - name: Upload packaged driver
+      - name: Upload packaged driver (DDK 1.11)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: power-vulkan-${{ matrix.arch }}
+          name: power-vulkan-ddk111-${{ matrix.arch }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  build-ddk110:
+    name: Build DDK 1.10 (${{ matrix.arch_label }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: armv7
+            arch_label: ARMv7 / armeabi-v7a
+          - arch: arm64
+            arch_label: ARM64 / arm64-v8a
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Cache Meson source archives
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684
+        with:
+          path: subprojects/packagecache
+          key: meson-sources-${{ runner.os }}-${{ hashFiles('subprojects/*.wrap') }}
+          restore-keys: |
+            meson-sources-${{ runner.os }}-
+
+      - name: Install host build dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates curl git wget build-essential pkg-config flex bison ninja-build \
+            python3 python3-venv python3-pip
+          sudo apt-get install -y --no-install-recommends \
+            llvm-20-dev libclang-20-dev clang-20 libclc-20-dev \
+            libllvmspirvlib-20-dev spirv-tools
+          echo "/usr/lib/llvm-20/bin" >> "$GITHUB_PATH"
+          echo "LLVM_CONFIG=/usr/bin/llvm-config-20" >> "$GITHUB_ENV"
+          echo "CC=clang-20" >> "$GITHUB_ENV"
+          echo "CXX=clang++-20" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=/usr/lib/llvm-20/lib/pkgconfig" >> "$GITHUB_ENV"
+          python3 -m venv .ci-venv
+          . .ci-venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install "meson>=1.4,<2" mako packaging pyyaml
+          echo "$PWD/.ci-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Locate and install Android NDK r29
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::Android sdkmanager was not found on the runner."
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          NDK_PACKAGE="$("$SDKMANAGER" --list 2>/dev/null | awk -F'|' '/ndk;29\./ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}' | sort -V | tail -n1)"
+          if [ -z "$NDK_PACKAGE" ]; then
+            echo "::error::No Android NDK r29 package is available from the configured SDK repositories."
+            exit 1
+          fi
+          "$SDKMANAGER" --install "$NDK_PACKAGE"
+          NDK_VERSION="${NDK_PACKAGE#ndk;}"
+          NDK_PATH="${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/$NDK_VERSION"
+          if [ ! -d "$NDK_PATH" ]; then
+            echo "::error::NDK installation did not create $NDK_PATH"
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
+
+      - name: Validate build scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh -n build.sh
+          python3 -m py_compile android/package.py
+          python3 -c 'import mako, packaging, yaml; print("Python build dependencies: OK")'
+          meson --version
+          ninja --version
+          llvm-config-20 --version
+
+      - name: Build Android Vulkan driver (DDK 1.10)
+        shell: bash
+        env:
+          ARCHES: ${{ matrix.arch }}
+          PVR_SRV_DDK110: true
+        run: |
+          set -euo pipefail
+          ./build.sh "$ANDROID_NDK_HOME"
+          test -s "dist/"*.zip
+          sha256sum dist/*.zip > dist/SHA256SUMS
+
+      - name: Build Magisk module (DDK 1.10)
+        shell: bash
+        env:
+          ARCHES: ${{ matrix.arch }}
+          PVR_SRV_DDK110: true
+          BUILD_MAGISK: true
+        run: |
+          set -euo pipefail
+          ./build.sh "$ANDROID_NDK_HOME"
+
+      - name: Upload Magisk module (DDK 1.10)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: magisk-powervr-ge8320-ddk110-${{ matrix.arch }}
+          path: magisk-pvr-ddk110/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload packaged driver (DDK 1.10)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: power-vulkan-ddk110-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
           retention-days: 14

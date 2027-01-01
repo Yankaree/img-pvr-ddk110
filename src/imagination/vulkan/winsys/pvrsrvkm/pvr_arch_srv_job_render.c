@@ -35,6 +35,8 @@
 #include "fw-api/pvr_rogue_fwif.h"
 #include "fw-api/pvr_rogue_fwif_rf.h"
 #include "fw-api/pvr_rogue_fwif_ddk111.h"
+#include "fw-api/pvr_rogue_fwif_ddk110.h"
+#include "fw-api/pvr_rogue_fwif_shared.h"
 #include "pvr_csb.h"
 #include "pvr_job_render.h"
 #include "pvr_srv.h"
@@ -760,6 +762,337 @@ static void srv_fragment_cmd_init(struct ddk111_fwif_cmd_3d *cmd,
       cmd->flags |= ROGUE_FWIF_RENDERFLAGS_DISABLE_PIXELMERGE;
 }
 
+#if defined(PVR_SRV_DDK110)
+/* DDK 1.10 TA command packer.
+ *
+ * DDK 1.10 CMDTA is 280 bytes (0x118):
+ * - sTARegs at 0x00 (112 bytes): 14 registers
+ * - sTARegsCSwitch at 0x70 (112 bytes): 2 context state base + ta_state[2]
+ * - flags at 0xe0, frame_num at 0xe4, hwrt_data at 0xe8
+ * - pr_buffers[3] at 0xec
+ * - partial_render_ta_3d_fence at 0xf8
+ * - partial_render_hardware_sync_fence at 0x100
+ * - max_deadline_ms at 0x108
+ * - brn61484_66333_live_rt at 0x10c
+ * - vdm_context_state_resume_addr at 0x110
+ */
+static uint32_t
+pvr_srv_geometry_cmd_ddk110_stream_load(struct ddk110_fwif_cmd_ta *const cmd,
+                                        const uint8_t *const stream,
+                                        const uint32_t stream_len,
+                                        const struct pvr_device_info *const dev_info)
+{
+   const uint32_t *stream_ptr = (const uint32_t *)stream;
+   struct ddk110_fwif_ta_regs *const regs = &cmd->regs;
+   uint32_t main_stream_len =
+      pvr_csb_unpack((const uint64_t *)stream_ptr, KMD_STREAM_HDR).length;
+
+   stream_ptr += pvr_cmd_length(KMD_STREAM_HDR);
+
+   /* CR_VDM_CTRL_STREAM_BASE -> vdm_ctrl_stream_base */
+   memcpy(&regs->vdm_ctrl_stream_base, stream_ptr, sizeof(uint64_t));
+   stream_ptr += pvr_cmd_length(CR_VDM_CTRL_STREAM_BASE);
+
+   /* CR_TPU_BORDER_COLOUR_TABLE_VDM -> tpu_border_colour_table */
+   memcpy(&regs->tpu_border_colour_table, stream_ptr, sizeof(uint64_t));
+   stream_ptr += pvr_cmd_length(CR_TPU_BORDER_COLOUR_TABLE_VDM);
+
+   /* CR_PPP_CTRL -> ppp_ctrl */
+   regs->ppp_ctrl = *stream_ptr;
+   stream_ptr += pvr_cmd_length(CR_PPP_CTRL);
+
+   /* CR_TE_PSG -> te_psg */
+   regs->te_psg = *stream_ptr;
+   stream_ptr += pvr_cmd_length(CR_TE_PSG);
+
+   /* VDMCTRL_PDS_STATE0 -> vdm_sync_pds_data_base */
+   regs->vdm_sync_pds_data_base = *stream_ptr;
+   stream_ptr += pvr_cmd_length(VDMCTRL_PDS_STATE0);
+
+   /* view_idx - skip */
+   stream_ptr++;
+
+   assert((const uint8_t *)stream_ptr - stream <= stream_len);
+   assert((const uint8_t *)stream_ptr - stream == main_stream_len);
+
+   return main_stream_len;
+}
+
+static void
+pvr_srv_geometry_cmd_ddk110_ext_stream_load(struct ddk110_fwif_cmd_ta *const cmd,
+                                            const uint8_t *const stream,
+                                            const uint32_t stream_len,
+                                            const uint32_t ext_stream_offset,
+                                            const struct pvr_device_info *const dev_info)
+{
+   const uint32_t *ext_stream_ptr =
+      (const uint32_t *)((uint8_t *)stream + ext_stream_offset);
+   struct ddk110_fwif_ta_regs *const regs = &cmd->regs;
+
+   struct ROGUE_KMD_STREAM_EXTHDR_GEOM0 header0;
+
+   header0 = pvr_csb_unpack(ext_stream_ptr, KMD_STREAM_EXTHDR_GEOM0);
+   ext_stream_ptr += pvr_cmd_length(KMD_STREAM_EXTHDR_GEOM0);
+
+   assert(PVR_HAS_QUIRK(dev_info, 49927) == header0.has_brn49927);
+   if (header0.has_brn49927) {
+      regs->tpu = *ext_stream_ptr;
+      ext_stream_ptr += pvr_cmd_length(CR_TPU);
+   }
+
+   assert((const uint8_t *)ext_stream_ptr - stream == stream_len);
+}
+
+static void
+srv_geometry_cmd_ddk110_init(const struct pvr_winsys_render_submit_info *submit_info,
+                             const struct pvr_srv_sync_prim *sync_prim,
+                             struct ddk110_fwif_cmd_ta *cmd,
+                             const struct pvr_srv_winsys *srv_ws,
+                             uint32_t hw_rt_data,
+                             const struct pvr_device_info *const dev_info)
+{
+   const struct pvr_winsys_geometry_state *state = &submit_info->geometry;
+   uint32_t ext_stream_offset;
+
+   memset(cmd, 0, sizeof(*cmd));
+
+   /* sTARegs: per-kick registers from KMD stream */
+   ext_stream_offset = pvr_srv_geometry_cmd_ddk110_stream_load(cmd,
+                                                               state->fw_stream,
+                                                               state->fw_stream_len,
+                                                               dev_info);
+
+   if (ext_stream_offset < state->fw_stream_len) {
+      pvr_srv_geometry_cmd_ddk110_ext_stream_load(cmd,
+                                                  state->fw_stream,
+                                                  state->fw_stream_len,
+                                                  ext_stream_offset,
+                                                  dev_info);
+   }
+
+   /* sTARegs: registers not in KMD stream */
+   cmd->regs.tpu_yuv_csc_coefficients = pvr_srv_ddk111_yuv_csc_table(srv_ws);
+   cmd->regs.ppp_wclamp = 0;
+   cmd->regs.te_psgregion_addr = 0;
+   cmd->regs.vdm_ctrl_stream_terminate = 0;
+   cmd->regs.ta_rtc_addr_base = 0;
+   cmd->regs.tpu = 0;
+   cmd->regs.tpu_arrays_vdm = 0;
+   cmd->regs.usc_g4 = 0;
+
+   /* sTARegsCSwitch: context switch registers from static state */
+   /* The static state is passed at context creation in DDK 1.10 */
+   /* For now, zero - the kernel fills context state base addresses */
+
+   /* Command trailer */
+   cmd->flags = DDK111_FWIF_TAFLAGS_UNKNOWN_20;
+   cmd->frame_num = submit_info->job_num;
+   cmd->hw_rt_data = hw_rt_data;
+   cmd->max_deadline_ms = 0;
+   cmd->brn61484_66333_live_rt = 0;
+   cmd->vdm_context_state_resume_addr = 0;
+
+   if (state->flags.is_first_geometry)
+      cmd->flags |= ROGUE_FWIF_TAFLAGS_FIRSTKICK;
+
+   if (state->flags.is_last_geometry)
+      cmd->flags |= ROGUE_FWIF_TAFLAGS_LASTKICK;
+
+   cmd->partial_render_ta_3d_fence.ufo_addr =
+      pvr_srv_sync_prim_get_fw_addr(sync_prim);
+   cmd->partial_render_ta_3d_fence.value = sync_prim->value;
+}
+
+/* DDK 1.10 3D command packer.
+ *
+ * DDK 1.10 CMD3D is 664 bytes (0x298):
+ * - s3DRegs at 0x00 (608 bytes): 608 bytes of registers
+ * - flags at 0x260, frame_num at 0x264, hwrt_data at 0x268
+ * - pr_buffers[3] at 0x26c
+ * - zls_stride at 0x278, sls_stride at 0x27c
+ * - z_slice_offsets[8] at 0x280
+ * - max_deadline_ms at 0x290
+ */
+static uint32_t
+pvr_srv_fragment_cmd_ddk110_stream_load(struct ddk110_fwif_cmd_3d *const cmd,
+                                        const uint8_t *const stream,
+                                        const uint32_t stream_len,
+                                        const struct pvr_device_info *const dev_info)
+{
+   const uint32_t *stream_ptr = (const uint32_t *)stream;
+   struct ddk110_fwif_3d_regs *const regs = &cmd->regs;
+   uint32_t main_stream_len =
+      pvr_csb_unpack((const uint64_t *)stream_ptr, KMD_STREAM_HDR).length;
+
+   stream_ptr += pvr_cmd_length(KMD_STREAM_HDR);
+
+   memcpy(&regs->isp_scissor_base, stream_ptr, sizeof(uint64_t));
+   stream_ptr += pvr_cmd_length(CR_ISP_SCISSOR_BASE);
+
+   memcpy(&regs->isp_dbias_base, stream_ptr, sizeof(uint64_t));
+   stream_ptr += pvr_cmd_length(CR_ISP_DBIAS_BASE);
+
+   memcpy(&regs->isp_oclqry_base, stream_ptr, sizeof(uint64_t));
+   stream_ptr += pvr_cmd_length(CR_ISP_OCLQRY_BASE);
+
+   memcpy(&regs->isp_zlsctl, stream_ptr, sizeof(uint64_t));
+   stream_ptr += pvr_cmd_length(CR_ISP_ZLSCTL);
+
+   memcpy(&regs->isp_zload_base, stream_ptr, sizeof(uint64_t));
+   stream_ptr += pvr_cmd_length(CR_ISP_ZLOAD_BASE);
+
+   memcpy(&regs->isp_stencil_load_base, stream_ptr, sizeof(uint64_t));
+   stream_ptr += pvr_cmd_length(CR_ISP_STENCIL_LOAD_BASE);
+
+   if (PVR_HAS_FEATURE(dev_info, requires_fb_cdc_zls_setup))
+      stream_ptr += 2U;
+
+   STATIC_ASSERT(ARRAY_SIZE(regs->pbe_word) == 8U);
+   STATIC_ASSERT(ARRAY_SIZE(regs->pbe_word[0]) == 3U);
+   for (uint32_t i = 0; i < 8U; i++) {
+      memcpy(regs->pbe_word[i], stream_ptr, sizeof(regs->pbe_word[i]));
+      stream_ptr += 3U * 2U;
+   }
+
+   memcpy(&regs->tpu_border_colour_table, stream_ptr, sizeof(uint64_t));
+   stream_ptr += pvr_cmd_length(CR_TPU_BORDER_COLOUR_TABLE_PDM);
+
+   STATIC_ASSERT(ARRAY_SIZE(regs->pds_bgnd) == 4U);
+   STATIC_ASSERT(sizeof(regs->pds_bgnd[0]) == sizeof(uint64_t));
+   memcpy(regs->pds_bgnd, stream_ptr, sizeof(regs->pds_bgnd));
+   stream_ptr += 4U * 2U;
+
+   STATIC_ASSERT(ARRAY_SIZE(regs->pds_pr_bgnd) == 4U);
+   STATIC_ASSERT(sizeof(regs->pds_pr_bgnd[0]) == sizeof(uint64_t));
+   memcpy(regs->pds_pr_bgnd, stream_ptr, sizeof(regs->pds_pr_bgnd));
+   stream_ptr += 4U * 2U;
+
+   STATIC_ASSERT(ARRAY_SIZE(regs->usc_clear_register) == 8U);
+   STATIC_ASSERT(sizeof(regs->usc_clear_register[0]) == sizeof(uint32_t));
+   memcpy(regs->usc_clear_register,
+          stream_ptr,
+          sizeof(regs->usc_clear_register));
+   stream_ptr += 8U;
+
+   regs->usc_pixel_output_ctrl = *stream_ptr;
+   stream_ptr += pvr_cmd_length(CR_USC_PIXEL_OUTPUT_CTRL);
+
+   regs->isp_bgobjdepth = *stream_ptr;
+   stream_ptr += pvr_cmd_length(CR_ISP_BGOBJDEPTH);
+
+   regs->isp_bgobjvals = *stream_ptr;
+   stream_ptr += pvr_cmd_length(CR_ISP_BGOBJVALS);
+
+   regs->isp_aa = *stream_ptr;
+   stream_ptr += pvr_cmd_length(CR_ISP_AA);
+
+   regs->isp_ctl = *stream_ptr;
+   stream_ptr += pvr_cmd_length(CR_ISP_CTL);
+
+   regs->event_pixel_pds_info = *stream_ptr;
+   stream_ptr += pvr_cmd_length(CR_EVENT_PIXEL_PDS_INFO);
+
+   if (PVR_HAS_FEATURE(dev_info, cluster_grouping))
+      stream_ptr++;
+
+   stream_ptr++;
+
+   regs->event_pixel_pds_data = *stream_ptr;
+   stream_ptr += pvr_cmd_length(CR_EVENT_PIXEL_PDS_DATA);
+
+   if (PVR_HAS_FEATURE(dev_info, gpu_multicore_support))
+      stream_ptr++;
+
+   if (PVR_HAS_FEATURE(dev_info, zls_subtile))
+      stream_ptr += pvr_cmd_length(CR_ISP_ZLS_PIXELS);
+
+   /* zls_stride and sls_stride - in 1.10 these are in the command trailer */
+   cmd->zls_stride = *stream_ptr;
+   stream_ptr++;
+   cmd->sls_stride = *stream_ptr;
+   stream_ptr++;
+
+   if (PVR_HAS_FEATURE(dev_info, gpu_multicore_support))
+      stream_ptr++;
+
+   assert((const uint8_t *)stream_ptr - stream <= stream_len);
+   assert((const uint8_t *)stream_ptr - stream == main_stream_len);
+
+   return main_stream_len;
+}
+
+static void
+pvr_srv_fragment_cmd_ddk110_ext_stream_load(struct ddk110_fwif_cmd_3d *const cmd,
+                                            const uint8_t *const stream,
+                                            const uint32_t stream_len,
+                                            const uint32_t ext_stream_offset,
+                                            const struct pvr_device_info *const dev_info)
+{
+   const uint32_t *ext_stream_ptr =
+      (const uint32_t *)((uint8_t *)stream + ext_stream_offset);
+   struct ddk110_fwif_3d_regs *const regs = &cmd->regs;
+
+   struct ROGUE_KMD_STREAM_EXTHDR_FRAG0 header0;
+
+   header0 = pvr_csb_unpack(ext_stream_ptr, KMD_STREAM_EXTHDR_FRAG0);
+   ext_stream_ptr += pvr_cmd_length(KMD_STREAM_EXTHDR_FRAG0);
+
+   assert(PVR_HAS_QUIRK(dev_info, 49927) == header0.has_brn49927);
+   if (header0.has_brn49927) {
+      regs->tpu = *ext_stream_ptr;
+      ext_stream_ptr += pvr_cmd_length(CR_TPU);
+   }
+
+   assert((const uint8_t *)ext_stream_ptr - stream == stream_len);
+}
+
+static void
+srv_fragment_cmd_ddk110_init(struct ddk110_fwif_cmd_3d *cmd,
+                             const struct pvr_winsys_fragment_state *state,
+                             const struct pvr_srv_winsys *srv_ws,
+                             uint32_t hw_rt_data,
+                             const struct pvr_device_info *dev_info)
+{
+   uint32_t ext_stream_offset;
+
+   memset(cmd, 0, sizeof(*cmd));
+
+   cmd->regs.tpu_yuv_csc_coefficients = pvr_srv_ddk111_yuv_csc_table(srv_ws);
+   cmd->regs.event_pixel_pds_code = pvr_srv_ddk111_eot_pds_code(srv_ws);
+   cmd->regs.event_pixel_pds_data = 0;
+   cmd->hw_rt_data = hw_rt_data;
+
+   ext_stream_offset = pvr_srv_fragment_cmd_ddk110_stream_load(cmd,
+                                                               state->fw_stream,
+                                                               state->fw_stream_len,
+                                                               dev_info);
+
+   if (ext_stream_offset < state->fw_stream_len) {
+      pvr_srv_fragment_cmd_ddk110_ext_stream_load(cmd,
+                                                  state->fw_stream,
+                                                  state->fw_stream_len,
+                                                  ext_stream_offset,
+                                                  dev_info);
+   }
+
+   if (state->flags.has_depth_buffer)
+      cmd->flags |= ROGUE_FWIF_RENDERFLAGS_DEPTHBUFFER;
+
+   if (state->flags.has_stencil_buffer)
+      cmd->flags |= ROGUE_FWIF_RENDERFLAGS_STENCILBUFFER;
+
+   if (state->flags.prevent_cdm_overlap)
+      cmd->flags |= ROGUE_FWIF_RENDERFLAGS_PREVENT_CDM_OVERLAP;
+
+   if (state->flags.get_vis_results)
+      cmd->flags |= ROGUE_FWIF_RENDERFLAGS_GETVISRESULTS;
+
+   if (state->flags.disable_pixel_merging)
+      cmd->flags |= ROGUE_FWIF_RENDERFLAGS_DISABLE_PIXELMERGE;
+}
+
+#endif /* PVR_SRV_DDK110 */
+
 VkResult PVR_PER_ARCH(srv_winsys_render_submit)(
    const struct pvr_winsys_render_ctx *ctx,
    const struct pvr_winsys_render_submit_info *submit_info,
@@ -782,9 +1115,15 @@ VkResult PVR_PER_ARCH(srv_winsys_render_submit)(
 
    const uint32_t hw_rt_data = pvr_srv_rgx_hwrt_data_fw_addr(rt_data_handle);
 
+#if defined(PVR_SRV_DDK110)
+   struct ddk110_fwif_cmd_ta geom_cmd;
+   struct ddk110_fwif_cmd_3d frag_cmd = { 0 };
+   struct ddk110_fwif_cmd_3d pr_cmd = { 0 };
+#else
    struct ddk111_fwif_cmd_ta geom_cmd;
    struct ddk111_fwif_cmd_3d frag_cmd = { 0 };
    struct ddk111_fwif_cmd_3d pr_cmd = { 0 };
+#endif
 
    uint8_t *frag_cmd_ptr = NULL;
    uint32_t frag_cmd_size = 0;
@@ -802,6 +1141,20 @@ VkResult PVR_PER_ARCH(srv_winsys_render_submit)(
    int fence_geom;
 
    VkResult result;
+#if defined(PVR_SRV_DDK110)
+   srv_geometry_cmd_ddk110_init(submit_info,
+                                sync_prim,
+                                &geom_cmd,
+                                srv_ws,
+                                hw_rt_data,
+                                dev_info);
+
+   srv_fragment_cmd_ddk110_init(&pr_cmd,
+                                &submit_info->fragment_pr,
+                                srv_ws,
+                                hw_rt_data,
+                                dev_info);
+#else
    srv_geometry_cmd_init(submit_info,
                          sync_prim,
                          &geom_cmd,
@@ -814,13 +1167,22 @@ VkResult PVR_PER_ARCH(srv_winsys_render_submit)(
                          srv_ws,
                          hw_rt_data,
                          dev_info);
+#endif
 
    if (submit_info->has_fragment_job) {
+#if defined(PVR_SRV_DDK110)
+      srv_fragment_cmd_ddk110_init(&frag_cmd,
+                                   &submit_info->fragment,
+                                   srv_ws,
+                                   hw_rt_data,
+                                   dev_info);
+#else
       srv_fragment_cmd_init(&frag_cmd,
                             &submit_info->fragment,
                             srv_ws,
                             hw_rt_data,
                             dev_info);
+#endif
 
       frag_cmd_ptr = (uint8_t *)&frag_cmd;
       frag_cmd_size = sizeof(frag_cmd);

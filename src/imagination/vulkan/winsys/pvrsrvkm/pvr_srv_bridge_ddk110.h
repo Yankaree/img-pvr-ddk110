@@ -198,4 +198,45 @@ _Static_assert(sizeof(struct ddk110_in_rgxkickcdm) == 132,
 _Static_assert(sizeof(struct ddk110_out_rgxkickcdm) == 8,
                "DDK 1.10 RGXKickCDM output ABI");
 
+#define DDK110_BRIDGE_RGXTQ_RGXSUBMITTRANSFER 2U
+
+struct ddk110_in_rgxsubmittransfer {
+   uint64_t hTransferContext;
+   uint32_t ui32ClientCacheOpSeqNum;
+   uint32_t ui32PrepareCount;
+   uint64_t pui32ClientFenceCount;
+   uint64_t phFenceUFOSyncPrimBlock;
+   uint64_t pui32FenceSyncOffset;
+   uint64_t pui32FenceValue;
+   uint64_t pui32ClientUpdateCount;
+   uint64_t phUpdateUFOSyncPrimBlock;
+   uint64_t pui32UpdateSyncOffset;
+   uint64_t pui32UpdateValue;
+   uint64_t pui32ServerSyncCount;
+   uint64_t pui32ServerSyncFlags;
+   uint64_t phServerSync;
+   int32_t hCheckFenceFD;
+   int32_t h2DUpdateTimeline;
+   int32_t h3DUpdateTimeline;
+   uint64_t puiUpdateFenceName;
+   uint64_t pui32CommandSize;
+   uint64_t pui8FWCommand;
+   uint64_t pui32TQPrepareFlags;
+   uint32_t ui32ExtJobRef;
+   uint32_t ui32SyncPMRCount;
+   uint64_t pui32SyncPMRFlags;
+   uint64_t phSyncPMRs;
+} __attribute__((packed));
+
+struct ddk110_out_rgxsubmittransfer {
+   int32_t h2DUpdateFence;
+   int32_t h3DUpdateFence;
+   uint32_t eError;
+} __attribute__((packed));
+
+_Static_assert(sizeof(struct ddk110_in_rgxsubmittransfer) == 172,
+               "DDK 1.10 RGXSubmitTransfer input ABI");
+_Static_assert(sizeof(struct ddk110_out_rgxsubmittransfer) == 12,
+               "DDK 1.10 RGXSubmitTransfer output ABI");
+
 #endif

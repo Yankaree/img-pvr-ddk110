@@ -97,15 +97,18 @@ endian = 'little'
 EOF
 
    if [ ! -f "$BUILD/build.ninja" ]; then
-      meson setup "$BUILD" --cross-file "$BUILD/cross.ini" \
-         -Dbuildtype=debugoptimized -Db_ndebug=true \
+      MESON_OPTS="-Dbuildtype=debugoptimized -Db_ndebug=true \
          -Dplatforms=android -Dplatform-sdk-version=28 -Dandroid-stub=true -Dandroid-strict=false \
          -Dgallium-drivers= -Dvulkan-drivers=imagination -Dimagination-srv=true \
          -Dmesa-clc=system -Dprecomp-compiler=system -Dllvm=disabled -Dzstd=disabled \
          -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dopengl=false -Dgles1=disabled \
          -Dgles2=disabled -Dvulkan-layers= -Dtools= -Dperfetto=false -Dlibunwind=disabled \
          -Dallow-fallback-for=libdrm --force-fallback-for=expat,libdrm,zlib \
-         -Dlibdrm:default_library=static -Dexpat:default_library=static -Dzlib:default_library=static
+         -Dlibdrm:default_library=static -Dexpat:default_library=static -Dzlib:default_library=static"
+      if [ "${PVR_SRV_DDK110:-false}" = "true" ]; then
+         MESON_OPTS="$MESON_OPTS -Dpvr-srv-ddk110=true"
+      fi
+      meson setup "$BUILD" --cross-file "$BUILD/cross.ini" $MESON_OPTS
    fi
    ninja -C "$BUILD" "$LIB"
 
@@ -113,3 +116,9 @@ EOF
    "$BIN/llvm-strip" --strip-unneeded -o "$BUILD/stripped/libvulkan_powervr.so" "$BUILD/$LIB"
    python3 android/package.py "$BUILD/stripped/libvulkan_powervr.so" "$arch" dist
 done
+
+# --- stage 3: Magisk module ---------------------------------------------------------------------
+if [ "${BUILD_MAGISK:-false}" = "true" ]; then
+    echo "Building Magisk module..."
+    /data/home/magisk-pvr-ddk110/build_magisk_module.sh
+fi

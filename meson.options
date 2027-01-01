@@ -243,6 +243,13 @@ option(
                 'vulkan driver',
 )
 
+option(
+  'pvr-srv-ddk110',
+  type : 'boolean',
+  value : false,
+  description : 'Enable DDK 1.10 Services backend (implies imagination-srv)',
+)
+
 option('imagination-uscgen-devices',
   type : 'array',
   value : [],

@@ -134,6 +134,9 @@ if with_imagination_srv
     'winsys/pvrsrvkm/pvr_arch_srv_job_transfer.c',
   )
   pvr_flags += '-DPVR_SUPPORT_SERVICES_DRIVER'
+  if with_pvr_srv_ddk110
+     pvr_flags += '-DPVR_SRV_DDK110'
+  endif
 endif
 
 rogue_files = files(

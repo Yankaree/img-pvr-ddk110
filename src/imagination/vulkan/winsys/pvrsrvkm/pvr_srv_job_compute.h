@@ -33,12 +33,18 @@ struct rogue_fwif_cmd_compute;
 struct pvr_device_info;
 struct vk_sync;
 
+#include "fw-api/pvr_rogue_fwif_shared.h"
+
 struct pvr_srv_winsys_compute_ctx {
    struct pvr_winsys_compute_ctx base;
 
    void *handle;
 
    int timeline;
+
+#if defined(PVR_SRV_DDK110)
+   struct rogue_fwif_static_computecontext_state static_state;
+#endif
 };
 
 #define to_pvr_srv_winsys_compute_ctx(ctx) \

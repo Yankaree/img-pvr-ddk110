@@ -86,6 +86,12 @@ VkResult pvr_srv_winsys_compute_ctx_create(
    if (result != VK_SUCCESS)
       goto err_free_srv_ctx;
 
+#if defined(PVR_SRV_DDK110)
+   /* DDK 1.10 has no static state pointer in the create bridge.
+    * Store the static state for use in per-kick CSwitch block. */
+   srv_ctx->static_state = static_state;
+#endif
+
    /* TODO: Add support for reset framework. Currently we subtract
     * reset_cmd.regs size from reset_cmd size to only pass empty flags field.
     */
@@ -95,8 +101,13 @@ VkResult pvr_srv_winsys_compute_ctx_create(
       sizeof(reset_cmd) - sizeof(reset_cmd.regs),
       (uint8_t *)&reset_cmd,
       srv_ws->server_memctx_data,
+#if defined(PVR_SRV_DDK110)
+      0U,
+      NULL,
+#else
       sizeof(static_state),
       (uint8_t *)&static_state,
+#endif
       0U,
       RGX_CONTEXT_FLAG_DISABLESLR,
       0U,

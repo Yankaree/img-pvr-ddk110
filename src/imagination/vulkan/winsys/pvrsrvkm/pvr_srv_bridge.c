@@ -869,25 +869,25 @@ void pvr_srv_rgx_destroy_transfer_context(int fd, void *transfer_context)
 }
 
 VkResult pvr_srv_rgx_submit_transfer2(int fd,
-                                      void *transfer_context,
-                                      uint32_t prepare_count,
-                                      uint32_t *client_update_count,
-                                      void ***update_ufo_sync_prim_block,
-                                      uint32_t **update_sync_offset,
-                                      uint32_t **update_value,
-                                      int32_t check_fence,
-                                      int32_t update_timeline_2d,
-                                      int32_t update_timeline_3d,
-                                      char *update_fence_name,
-                                      uint32_t *cmd_size,
-                                      uint8_t **fw_command,
-                                      uint32_t *tq_prepare_flags,
-                                      uint32_t ext_job_ref,
-                                      uint32_t sync_pmr_count,
-                                      uint32_t *sync_pmr_flags,
-                                      void **sync_pmrs,
-                                      int32_t *const update_fence_2d_out,
-                                      int32_t *const update_fence_3d_out)
+                                       void *transfer_context,
+                                       uint32_t prepare_count,
+                                       uint32_t *client_update_count,
+                                       void ***update_ufo_sync_prim_block,
+                                       uint32_t **update_sync_offset,
+                                       uint32_t **update_value,
+                                       int32_t check_fence,
+                                       int32_t update_timeline_2d,
+                                       int32_t update_timeline_3d,
+                                       char *update_fence_name,
+                                       uint32_t *cmd_size,
+                                       uint8_t **fw_command,
+                                       uint32_t *tq_prepare_flags,
+                                       uint32_t ext_job_ref,
+                                       uint32_t sync_pmr_count,
+                                       uint32_t *sync_pmr_flags,
+                                       void **sync_pmrs,
+                                       int32_t *const update_fence_2d_out,
+                                       int32_t *const update_fence_3d_out)
 {
    VkResult vk_result = VK_SUCCESS;
    uint32_t *fence_counts = calloc(prepare_count, sizeof(uint32_t));
@@ -918,8 +918,13 @@ VkResult pvr_srv_rgx_submit_transfer2(int fd,
    }
 
    /* The v1 bridge: the "2" variants are only built without SUPPORT_SERVER_SYNC_IMPL, which
-    * this kernel has. No server syncs are passed (all counts 0). */
+    * this kernel has. No server syncs are passed (all counts 0).
+    * Legacy RGXSubmitTransfer (command index 2) is shared between DDK 1.10 and 1.11. */
+#if defined(PVR_SRV_DDK110)
+   struct ddk110_in_rgxsubmittransfer in = {
+#else
    struct ddk111_in_rgxsubmittransfer in = {
+#endif
       .hTransferContext = h64(transfer_context),
       .ui32ClientCacheOpSeqNum = 0,
       .ui32PrepareCount = prepare_count,
@@ -946,13 +951,21 @@ VkResult pvr_srv_rgx_submit_transfer2(int fd,
       .pui32SyncPMRFlags = h64(sync_pmr_flags),
       .phSyncPMRs = h64(pmrs),
    };
+#if defined(PVR_SRV_DDK110)
+   struct ddk110_out_rgxsubmittransfer out = {
+#else
    struct ddk111_out_rgxsubmittransfer out = {
+#endif
       .eError = PVR_SRV_ERROR_BRIDGE_CALL_FAILED,
    };
 
    int result = CALL(fd,
                      PVR_SRV_BRIDGE_RGXTQ,
+#if defined(PVR_SRV_DDK110)
+                     DDK110_BRIDGE_RGXTQ_RGXSUBMITTRANSFER,
+#else
                      DDK111_BRIDGE_RGXTQ_RGXSUBMITTRANSFER,
+#endif
                      &in,
                      &out);
    if (result || out.eError != PVR_SRV_OK) {
