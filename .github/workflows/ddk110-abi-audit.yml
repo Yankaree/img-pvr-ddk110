@@ -6,6 +6,10 @@ on:
       - '**'
     paths:
       - 'src/imagination/vulkan/winsys/pvrsrvkm/pvr_srv_bridge_ddk111.h'
+      - 'src/imagination/vulkan/winsys/pvrsrvkm/pvr_srv_bridge_ddk110.h'
+      - 'src/imagination/vulkan/winsys/pvrsrvkm/fw-api/pvr_rogue_fwif_ddk110.h'
+      - 'src/imagination/vulkan/winsys/pvrsrvkm/pvr_arch_srv_job_transfer.c'
+      - 'src/imagination/vulkan/winsys/pvrsrvkm/pvr_srv_bridge.c'
       - 'ci/audit_ddk_abi.py'
       - 'ci/ddk110_fwif_layout.c'
       - '.github/workflows/ddk110-abi-audit.yml'
