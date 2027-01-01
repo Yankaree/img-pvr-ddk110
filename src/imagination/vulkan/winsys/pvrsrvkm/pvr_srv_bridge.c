@@ -1003,6 +1003,31 @@ pvr_srv_rgx_create_compute_context(int fd,
                                    uint32_t max_deadline_ms,
                                    void **const compute_context_out)
 {
+#if defined(PVR_SRV_DDK110)
+   (void)static_compute_context_state_size;
+   (void)static_compute_context_state;
+   (void)packed_ccb_size;
+   (void)context_flags;
+   (void)robustness_address;
+   (void)max_deadline_ms;
+
+   struct ddk110_in_rgxcreatecomputecontext in = {
+      .ui32Priority = priority,
+      .ui32FrameworkCmdize = RF_CMD_SIZE(reset_framework_cmd_size),
+      .psFrameworkCmd = RF_CMD(reset_framework_cmd_size, reset_framework_cmd),
+      .hPrivData = h64(priv_data),
+      .sResumeSignalAddr = 0,
+   };
+   struct ddk110_out_rgxcreatecomputecontext out = {
+      .eError = PVR_SRV_ERROR_BRIDGE_CALL_FAILED,
+   };
+
+   int result = CALL(fd,
+                     PVR_SRV_BRIDGE_RGXCMP,
+                     DDK110_BRIDGE_RGXCMP_RGXCREATECOMPUTECONTEXT,
+                     &in,
+                     &out);
+#else
    const struct rogue_fwif_static_computecontext_state *state117 =
       (const void *)static_compute_context_state;
    struct ddk111_fwif_static_computecontext_state state = {
@@ -1037,6 +1062,8 @@ pvr_srv_rgx_create_compute_context(int fd,
                      DDK111_BRIDGE_RGXCMP_RGXCREATECOMPUTECONTEXT,
                      &in,
                      &out);
+#endif
+
    if (result || out.eError != PVR_SRV_OK) {
       return vk_bridge_err(VK_ERROR_INITIALIZATION_FAILED,
                            "PVR_SRV_BRIDGE_RGXCMP_RGXCREATECOMPUTECONTEXT",
@@ -1044,24 +1071,37 @@ pvr_srv_rgx_create_compute_context(int fd,
    }
 
    *compute_context_out = h_ptr(out.hComputeContext);
-
    return VK_SUCCESS;
 }
 
 void pvr_srv_rgx_destroy_compute_context(int fd, void *compute_context)
 {
+#if defined(PVR_SRV_DDK110)
+   struct ddk110_in_rgxdestroycomputecontext in = {
+      .hComputeContext = h64(compute_context),
+   };
+   struct ddk110_out_rgxdestroycomputecontext out = {
+      .eError = PVR_SRV_ERROR_BRIDGE_CALL_FAILED,
+   };
+   int result = CALL_DESTROY(fd,
+                            PVR_SRV_BRIDGE_RGXCMP,
+                            DDK110_BRIDGE_RGXCMP_RGXDESTROYCOMPUTECONTEXT,
+                            &in,
+                            &out);
+#else
    struct ddk111_in_rgxdestroycomputecontext in = {
       .hComputeContext = h64(compute_context),
    };
    struct ddk111_out_rgxdestroycomputecontext out = {
       .eError = PVR_SRV_ERROR_BRIDGE_CALL_FAILED,
    };
-
    int result = CALL_DESTROY(fd,
-                     PVR_SRV_BRIDGE_RGXCMP,
-                     DDK111_BRIDGE_RGXCMP_RGXDESTROYCOMPUTECONTEXT,
-                     &in,
-                     &out);
+                             PVR_SRV_BRIDGE_RGXCMP,
+                             DDK111_BRIDGE_RGXCMP_RGXDESTROYCOMPUTECONTEXT,
+                             &in,
+                             &out);
+#endif
+
    if (result || out.eError != PVR_SRV_OK) {
       vk_bridge_err(VK_ERROR_UNKNOWN,
                     "PVR_SRV_BRIDGE_RGXCMP_RGXDESTROYCOMPUTECONTEXT",
@@ -1069,7 +1109,7 @@ void pvr_srv_rgx_destroy_compute_context(int fd, void *compute_context)
    }
 }
 
-/* 1.11's compute kick takes no sync PMRs, work group counts or deadline. */
+/* The DDK 1.10 and 1.11 kick payloads differ; both use the legacy command index 2. */
 VkResult pvr_srv_rgx_kick_compute2(int fd,
                                    void *compute_context,
                                    uint32_t client_update_count,
@@ -1096,7 +1136,46 @@ VkResult pvr_srv_rgx_kick_compute2(int fd,
    if (client_update_count && !blocks)
       return vk_error(NULL, VK_ERROR_OUT_OF_HOST_MEMORY);
 
-   /* The v1 bridge, see pvr_srv_rgx_submit_transfer2(). */
+#if defined(PVR_SRV_DDK110)
+   (void)sync_pmr_count;
+   (void)sync_pmr_flags;
+   (void)sync_pmrs;
+   (void)num_work_groups;
+   (void)num_work_items;
+   (void)max_deadline_us;
+
+   struct ddk110_in_rgxkickcdm in = {
+      .hComputeContext = h64(compute_context),
+      .ui32ClientCacheOpSeqNum = 0,
+      .ui32ClientFenceCount = 0,
+      .phClientFenceUFOSyncPrimBlock = 0,
+      .pui32ClientFenceOffset = 0,
+      .pui32ClientFenceValue = 0,
+      .ui32ClientUpdateCount = client_update_count,
+      .phClientUpdateUFOSyncPrimBlock = h64(blocks),
+      .pui32ClientUpdateOffset = h64(client_update_offset),
+      .pui32ClientUpdateValue = h64(client_update_value),
+      .ui32ServerSyncCount = 0,
+      .pui32ServerSyncFlags = 0,
+      .phServerSyncs = 0,
+      .hCheckFenceFd = check_fence,
+      .hUpdateTimeline = update_timeline,
+      .puiUpdateFenceName = h64(update_fence_name),
+      .ui32CmdSize = cmd_size,
+      .psDMCmd = h64(cdm_cmd),
+      .ui32PDumpFlags = pdump_flags,
+      .ui32ExtJobRef = ext_job_ref,
+      .ssRobustnessResetReason = 0,
+   };
+   struct ddk110_out_rgxkickcdm out = {
+      .eError = PVR_SRV_ERROR_BRIDGE_CALL_FAILED,
+   };
+   int result = CALL(fd,
+                     PVR_SRV_BRIDGE_RGXCMP,
+                     DDK110_BRIDGE_RGXCMP_RGXKICKCDM,
+                     &in,
+                     &out);
+#else
    struct ddk111_in_rgxkickcdm in = {
       .hComputeContext = h64(compute_context),
       .ui32ClientCacheOpSeqNum = 0,
@@ -1117,15 +1196,15 @@ VkResult pvr_srv_rgx_kick_compute2(int fd,
    struct ddk111_out_rgxkickcdm out = {
       .eError = PVR_SRV_ERROR_BRIDGE_CALL_FAILED,
    };
-
    int result = CALL(fd,
                      PVR_SRV_BRIDGE_RGXCMP,
                      DDK111_BRIDGE_RGXCMP_RGXKICKCDM,
                      &in,
                      &out);
+#endif
+
    free(blocks);
    if (result || out.eError != PVR_SRV_OK) {
-      /* There is no 'retry' VkResult, so treat it as VK_NOT_READY instead. */
       if (result == PVR_SRV_ERROR_RETRY || out.eError == PVR_SRV_ERROR_RETRY)
          return VK_NOT_READY;
 
@@ -1135,7 +1214,6 @@ VkResult pvr_srv_rgx_kick_compute2(int fd,
    }
 
    *update_fence_out = out.hUpdateFence;
-
    return VK_SUCCESS;
 }
 
