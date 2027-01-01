@@ -26,7 +26,7 @@ Tools:
 | Tool | Version | Notes |
 |---|---|---|
 | Linux or WSL | | the host tools need LLVM |
-| Android NDK | r29 tested | the API 29 armv7a and aarch64 compilers and `llvm-strip` |
+| Android NDK | r29 tested | the API 28 armv7a and aarch64 compilers and `llvm-strip` |
 | Meson | 1.4.0 or newer | |
 | Ninja | any recent | |
 | Python | 3.10 or newer | with `mako`, `packaging` and `pyyaml` |
