@@ -29,30 +29,29 @@
 #include "vk_util.h"
 
 #include "fw-api/pvr_rogue_fwif.h"
-#include "fw-api/pvr_rogue_fwif_ddk111.h"
+#include "fw-api/pvr_rogue_fwif_ddk110.h"
 
 #include "pvr_csb.h"
 #include "pvr_device_info.h"
 #include "pvr_srv.h"
 #include "pvr_srv_bridge.h"
 
-/* XCLIPSE: TQ_PREP_FLAGS_* of DDK 1.11 (rgx_tq_shared.h). They only steer server syncs and pdump
- * in the kernel; set them as the vendor does. */
-#define DDK111_TQ_PREP_FLAGS_PDUMPCONTINUOUS (1U << 4)
-#define DDK111_TQ_PREP_FLAGS_START (1U << 5)
-#define DDK111_TQ_PREP_FLAGS_END (1U << 6)
+/* TQ_PREP_FLAGS_* are unchanged in the DDK 1.10@5130912 kernel. */
+#define DDK110_TQ_PREP_FLAGS_PDUMPCONTINUOUS (1U << 4)
+#define DDK110_TQ_PREP_FLAGS_START (1U << 5)
+#define DDK110_TQ_PREP_FLAGS_END (1U << 6)
 
-/* XCLIPSE: DDK 1.11 command (fw-api/pvr_rogue_fwif_ddk111.h). isp_rgn has no known slot; the
- * GE8320 has neither SIPF v2 nor ipf_creq_pf, so Mesa always packs it as 0. */
+/* DDK 1.10 uses a 64-bit slot for every transfer register. The stream order
+ * is the one emitted by pvr_submit_info_stream_init(). */
 static void
-srv_transfer_cmd_stream_load(struct ddk111_fwif_cmd_transfer *const cmd,
+srv_transfer_cmd_stream_load(struct ddk110_fwif_cmd_transfer *const cmd,
                              const uint8_t *const stream,
                              const uint32_t stream_len,
                              const struct pvr_device_info *const dev_info)
 {
    const uint32_t *stream_ptr = (const uint32_t *)stream;
-   struct ddk111_fwif_transfer_regs *const regs = &cmd->regs;
-   uint32_t main_stream_len =
+   struct ddk110_fwif_transfer_regs *const regs = &cmd->regs;
+   const uint32_t main_stream_len =
       pvr_csb_unpack((uint64_t *)stream_ptr, KMD_STREAM_HDR).length;
 
    stream_ptr += pvr_cmd_length(KMD_STREAM_HDR);
@@ -63,9 +62,7 @@ srv_transfer_cmd_stream_load(struct ddk111_fwif_cmd_transfer *const cmd,
    memcpy(&regs->pds_bgnd1_base, stream_ptr, sizeof(regs->pds_bgnd1_base));
    stream_ptr += pvr_cmd_length(CR_PDS_BGRND1_BASE);
 
-   memcpy(&regs->pds_bgnd3_sizeinfo,
-          stream_ptr,
-          sizeof(regs->pds_bgnd3_sizeinfo));
+   memcpy(&regs->pds_bgnd3_sizeinfo, stream_ptr, sizeof(regs->pds_bgnd3_sizeinfo));
    stream_ptr += pvr_cmd_length(CR_PDS_BGRND3_SIZEINFO);
 
    memcpy(&regs->isp_mtile_base, stream_ptr, sizeof(regs->isp_mtile_base));
@@ -76,61 +73,48 @@ srv_transfer_cmd_stream_load(struct ddk111_fwif_cmd_transfer *const cmd,
    memcpy(regs->pbe_wordx_mrty, stream_ptr, sizeof(regs->pbe_wordx_mrty));
    stream_ptr += 9U * 2U;
 
+   /* The stream carries 32-bit hardware values; DDK 1.10 stores them in
+    * 64-bit firmware register slots. Assignment zero-extends each value. */
    regs->isp_bgobjvals = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_ISP_BGOBJVALS);
-
    regs->usc_pixel_output_ctrl = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_USC_PIXEL_OUTPUT_CTRL);
-
    regs->usc_clear_register0 = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_USC_CLEAR_REGISTER);
-
    regs->usc_clear_register1 = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_USC_CLEAR_REGISTER);
-
    regs->usc_clear_register2 = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_USC_CLEAR_REGISTER);
-
    regs->usc_clear_register3 = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_USC_CLEAR_REGISTER);
-
    regs->isp_mtile_size = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_ISP_MTILE_SIZE);
-
    regs->isp_render_origin = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_ISP_RENDER_ORIGIN);
-
    regs->isp_ctl = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_ISP_CTL);
-
    regs->isp_aa = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_ISP_AA);
-
    regs->event_pixel_pds_info = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_EVENT_PIXEL_PDS_INFO);
-
    regs->event_pixel_pds_code = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_EVENT_PIXEL_PDS_CODE);
-
    regs->event_pixel_pds_data = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_EVENT_PIXEL_PDS_DATA);
-
    regs->isp_render = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_ISP_RENDER);
-
-   assert(*stream_ptr == 0);
+   regs->isp_rgn = *stream_ptr;
    stream_ptr++;
 
-   if (PVR_HAS_FEATURE(dev_info, gpu_multicore_support))
-      stream_ptr++;
-
+   /* GE8320 is single-core; DDK 1.10 CMDTRANSFER has no frag_screen slot. */
+   assert(!PVR_HAS_FEATURE(dev_info, gpu_multicore_support));
    assert((const uint8_t *)stream_ptr - stream == stream_len);
    assert((const uint8_t *)stream_ptr - stream == main_stream_len);
 }
 
 static void pvr_srv_transfer_cmds_init(
    const struct pvr_winsys_transfer_submit_info *submit_info,
-   struct ddk111_fwif_cmd_transfer *cmds,
+   struct ddk110_fwif_cmd_transfer *cmds,
    uint32_t cmd_count,
    const struct pvr_device_info *const dev_info)
 {
@@ -138,7 +122,7 @@ static void pvr_srv_transfer_cmds_init(
 
    for (uint32_t i = 0; i < cmd_count; i++) {
       const struct pvr_winsys_transfer_cmd *submit_cmd = &submit_info->cmds[i];
-      struct ddk111_fwif_cmd_transfer *cmd = &cmds[i];
+      struct ddk110_fwif_cmd_transfer *cmd = &cmds[i];
 
       srv_transfer_cmd_stream_load(cmd,
                                    submit_cmd->fw_stream,
@@ -157,7 +141,7 @@ VkResult PVR_PER_ARCH(srv_winsys_transfer_submit)(
       to_pvr_srv_winsys_transfer_ctx(ctx);
    const struct pvr_srv_winsys *srv_ws = to_pvr_srv_winsys(ctx->ws);
 
-   struct ddk111_fwif_cmd_transfer
+   struct ddk110_fwif_cmd_transfer
       *cmds_ptr_arr[PVR_TRANSFER_MAX_PREPARES_PER_SUBMIT];
    uint32_t *update_sync_offsets[PVR_TRANSFER_MAX_PREPARES_PER_SUBMIT] = { 0 };
    uint32_t client_update_count[PVR_TRANSFER_MAX_PREPARES_PER_SUBMIT] = { 0 };
@@ -172,7 +156,7 @@ VkResult PVR_PER_ARCH(srv_winsys_transfer_submit)(
    int in_fd = -1;
    int fence;
 
-   STACK_ARRAY(struct ddk111_fwif_cmd_transfer,
+   STACK_ARRAY(struct ddk110_fwif_cmd_transfer,
                transfer_cmds,
                submit_info->cmd_count);
    if (!transfer_cmds)
@@ -186,10 +170,10 @@ VkResult PVR_PER_ARCH(srv_winsys_transfer_submit)(
    for (uint32_t i = 0U; i < submit_info->cmd_count; i++) {
       cmd_sizes[i] = sizeof(**cmds_ptr_arr);
       cmds_ptr_arr[i] = &transfer_cmds[i];
-      cmd_flags[i] = DDK111_TQ_PREP_FLAGS_PDUMPCONTINUOUS;
+      cmd_flags[i] = DDK110_TQ_PREP_FLAGS_PDUMPCONTINUOUS;
    }
-   cmd_flags[0] |= DDK111_TQ_PREP_FLAGS_START;
-   cmd_flags[submit_info->cmd_count - 1] |= DDK111_TQ_PREP_FLAGS_END;
+   cmd_flags[0] |= DDK110_TQ_PREP_FLAGS_START;
+   cmd_flags[submit_info->cmd_count - 1] |= DDK110_TQ_PREP_FLAGS_END;
 
    if (submit_info->wait) {
       struct pvr_srv_sync *srv_wait_sync = to_srv_sync(submit_info->wait);
