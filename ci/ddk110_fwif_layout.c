@@ -2,8 +2,8 @@
  * ABI layout contract reconstructed from the DDK 1.10 firmware DWARF
  * for m1.10ED5130912 / BVNC 22.87.104.18.
  *
- * Register blocks other than transfer are opaque here: this test asserts the
- * command envelope sizes and offsets, not every inner register member.
+ * The production DDK 1.10 header is compiled directly, so these assertions
+ * guard the command envelopes and register blocks used by the backend.
  */
 
 #include <stddef.h>
