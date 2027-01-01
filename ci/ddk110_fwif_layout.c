@@ -104,6 +104,9 @@ _Static_assert(offsetof(struct ddk110_fwif_cmd_3d, max_deadline_ms) == 0x290,
 _Static_assert(sizeof(struct ddk110_fwif_cmd_3d) == 0x298,
                "DDK 1.10 CMD3D size");
 
+_Static_assert(sizeof(uint64_t) == 8, "DDK 1.10 IMG_UINT64 width");
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, isp_bgobjvals) == 0x00,
+               "DDK 1.10 transfer BGOBJVALS offset");
 _Static_assert(offsetof(struct ddk110_fwif_transfer_regs, isp_bgobjdepth) == 0x08,
                "DDK 1.10 transfer BGOBJDEPTH offset");
 _Static_assert(offsetof(struct ddk110_fwif_transfer_regs, usc_pixel_output_ctrl) == 0x10,
