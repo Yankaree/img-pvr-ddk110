@@ -75,7 +75,7 @@ def main():
         'packageVersion': '1',
         'vendor': 'Mesa',
         'driverVersion': 'Vulkan 1.3.%s' % vk_header,
-        'minApi': 29,
+        'minApi': 28,
         'libraryName': LIB,
     }
 
