@@ -85,9 +85,31 @@ jobs:
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          # Fallback mirrors in case dl.google.com is blocked
+          FALLBACK_URLS=(
+            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            "https://redirector.gvt1.com/edgedl/android/repository/commandlinetools-linux-11076708_latest.zip"
+          )
+          
           mkdir -p "$SDK_ROOT/cmdline-tools"
           cd "$SDK_ROOT/cmdline-tools"
-          wget -q "$CMDLINE_TOOLS_URL" -O cmdline-tools.zip
+          
+          # Try primary URL, then fallbacks
+          for url in "${FALLBACK_URLS[@]}"; do
+            echo "Trying to download from: $url"
+            if wget -q --timeout=30 --tries=3 "$url" -O cmdline-tools.zip; then
+              echo "Download successful from: $url"
+              break
+            else
+              echo "Failed to download from: $url"
+            fi
+          done
+          
+          if [ ! -f cmdline-tools.zip ]; then
+            echo "::error::Failed to download cmdline-tools from all mirrors"
+            exit 1
+          fi
+          
           unzip -q cmdline-tools.zip
           mv cmdline-tools latest
           rm cmdline-tools.zip
@@ -201,9 +223,31 @@ jobs:
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          # Fallback mirrors in case dl.google.com is blocked
+          FALLBACK_URLS=(
+            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+            "https://redirector.gvt1.com/edgedl/android/repository/commandlinetools-linux-11076708_latest.zip"
+          )
+          
           mkdir -p "$SDK_ROOT/cmdline-tools"
           cd "$SDK_ROOT/cmdline-tools"
-          wget -q "$CMDLINE_TOOLS_URL" -O cmdline-tools.zip
+          
+          # Try primary URL, then fallbacks
+          for url in "${FALLBACK_URLS[@]}"; do
+            echo "Trying to download from: $url"
+            if wget -q --timeout=30 --tries=3 "$url" -O cmdline-tools.zip; then
+              echo "Download successful from: $url"
+              break
+            else
+              echo "Failed to download from: $url"
+            fi
+          done
+          
+          if [ ! -f cmdline-tools.zip ]; then
+            echo "::error::Failed to download cmdline-tools from all mirrors"
+            exit 1
+          fi
+          
           unzip -q cmdline-tools.zip
           mv cmdline-tools latest
           rm cmdline-tools.zip
