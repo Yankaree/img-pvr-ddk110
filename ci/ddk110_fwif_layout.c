@@ -11,56 +11,15 @@
 
 #include "../src/imagination/vulkan/winsys/pvrsrvkm/fw-api/pvr_rogue_fwif_ddk110.h"
 
-struct ddk110_fwif_ufo {
-   uint32_t addr;
-   uint32_t value;
-};
-
-struct ddk110_fwif_cmd_ta {
-   uint64_t ta_regs_opaque[14];
-   uint64_t ta_regs_cswitch_opaque[14];
-   uint32_t flags;
-   uint32_t frame_num;
-   uint32_t hwrt_data;
-   uint32_t pr_buffers[3];
-   struct ddk110_fwif_ufo partial_render_ta_3d_fence;
-   struct ddk110_fwif_ufo partial_render_hw_sync_fence;
-   uint32_t max_deadline_ms;
-   uint32_t brn61484_66333_live_rt;
-   uint64_t ta_vdm_context_state_resume_addr;
-};
-
-struct ddk110_fwif_cmd_3d {
-   uint64_t regs_opaque[0x260 / sizeof(uint64_t)];
-   uint32_t flags;
-   uint32_t frame_num;
-   uint32_t hwrt_data;
-   uint32_t pr_buffers[3];
-   uint32_t zls_stride;
-   uint32_t sls_stride;
-   uint16_t z_slice_offsets[8];
-   uint32_t max_deadline_ms;
-};
-
-
-struct ddk110_fwif_cmd_compute {
-   uint64_t cdm_regs_opaque[0x38 / sizeof(uint64_t)];
-   uint64_t cdm_regs_cswitch_opaque[0x38 / sizeof(uint64_t)];
-   uint64_t usr_config_opaque[0x10 / sizeof(uint64_t)];
-   uint32_t flags;
-   uint32_t max_deadline_ms;
-   uint32_t frame_num;
-};
-
 _Static_assert(sizeof(struct ddk110_fwif_ufo) == 8, "DDK 1.10 UFO size");
 
-_Static_assert(offsetof(struct ddk110_fwif_cmd_ta, ta_regs_cswitch_opaque) == 0x70,
+_Static_assert(offsetof(struct ddk110_fwif_cmd_ta, regs_cswitch) == 0x70,
                "DDK 1.10 CMDTA CSwitch offset");
 _Static_assert(offsetof(struct ddk110_fwif_cmd_ta, flags) == 0xe0,
                "DDK 1.10 CMDTA flags offset");
 _Static_assert(offsetof(struct ddk110_fwif_cmd_ta, partial_render_ta_3d_fence) == 0xf8,
                "DDK 1.10 CMDTA fence offset");
-_Static_assert(offsetof(struct ddk110_fwif_cmd_ta, ta_vdm_context_state_resume_addr) == 0x110,
+_Static_assert(offsetof(struct ddk110_fwif_cmd_ta, vdm_context_state_resume_addr) == 0x110,
                "DDK 1.10 CMDTA resume address offset");
 _Static_assert(sizeof(struct ddk110_fwif_cmd_ta) == 0x118,
                "DDK 1.10 CMDTA size");
@@ -112,9 +71,9 @@ _Static_assert(offsetof(struct ddk110_fwif_cmd_transfer, flags) == 0x10c,
 _Static_assert(sizeof(struct ddk110_fwif_cmd_transfer) == 0x110,
                "DDK 1.10 CMDTRANSFER size");
 
-_Static_assert(offsetof(struct ddk110_fwif_cmd_compute, cdm_regs_cswitch_opaque) == 0x38,
+_Static_assert(offsetof(struct ddk110_fwif_cmd_compute, regs_cswitch) == 0x38,
                "DDK 1.10 CMD_COMPUTE CSwitch offset");
-_Static_assert(offsetof(struct ddk110_fwif_cmd_compute, usr_config_opaque) == 0x70,
+_Static_assert(offsetof(struct ddk110_fwif_cmd_compute, usrm_config) == 0x70,
                "DDK 1.10 CMD_COMPUTE USRM config offset");
 _Static_assert(offsetof(struct ddk110_fwif_cmd_compute, flags) == 0x80,
                "DDK 1.10 CMD_COMPUTE flags offset");
