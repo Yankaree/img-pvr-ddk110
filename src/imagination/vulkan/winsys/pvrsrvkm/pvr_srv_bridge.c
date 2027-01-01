@@ -831,6 +831,27 @@ VkResult pvr_srv_rgx_create_transfer_context(int fd,
    return VK_SUCCESS;
 }
 
+void pvr_srv_rgx_destroy_transfer_context(int fd, void *transfer_context)
+{
+   struct ddk110_in_rgxdestroytransfercontext in = {
+      .hTransferContext = h64(transfer_context),
+   };
+   struct ddk110_out_rgxdestroytransfercontext out = {
+      .eError = PVR_SRV_ERROR_BRIDGE_CALL_FAILED,
+   };
+
+   int result = CALL_DESTROY(fd,
+                             PVR_SRV_BRIDGE_RGXTQ,
+                             DDK110_BRIDGE_RGXTQ_RGXDESTROYTRANSFERCONTEXT,
+                             &in,
+                             &out);
+   if (result || out.eError != PVR_SRV_OK) {
+      vk_bridge_err(VK_ERROR_UNKNOWN,
+                    "PVR_SRV_BRIDGE_RGXTQ_RGXDESTROYTRANSFERCONTEXT",
+                    out);
+   }
+}
+
 VkResult pvr_srv_rgx_submit_transfer2(int fd,
                                       void *transfer_context,
                                       uint32_t prepare_count,
