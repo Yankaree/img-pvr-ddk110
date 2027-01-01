@@ -12,6 +12,8 @@ DDK110_ROOT = (
     + "/drivers/misc/mediatek/gpu/gpu_rgx/m1.10ED5130912/"
 )
 DDK111_HEADER = "src/imagination/vulkan/winsys/pvrsrvkm/pvr_srv_bridge_ddk111.h"
+DDK110_BRIDGE_HEADER = "src/imagination/vulkan/winsys/pvrsrvkm/pvr_srv_bridge_ddk110.h"
+DDK110_TRANSFER_HEADER = "src/imagination/vulkan/winsys/pvrsrvkm/fw-api/pvr_rogue_fwif_ddk110.h"
 HEADERS = {
     "rgxta3d": "generated/rgxta3d_bridge/common_rgxta3d_bridge.h",
     "rgxcmp": "generated/rgxcmp_bridge/common_rgxcmp_bridge.h",
@@ -74,6 +76,8 @@ def macro_value(source: str, macro: str, first_macro: str | None = None) -> int:
 
 def main() -> int:
     ddk111 = open(DDK111_HEADER, encoding="utf-8").read()
+    ddk110_bridge = open(DDK110_BRIDGE_HEADER, encoding="utf-8").read()
+    ddk110_transfer = open(DDK110_TRANSFER_HEADER, encoding="utf-8").read()
     ta3d = fetch(DDK110_ROOT + HEADERS["rgxta3d"])
     cmp = fetch(DDK110_ROOT + HEADERS["rgxcmp"])
     tq = fetch(DDK110_ROOT + HEADERS["rgxtq"])
@@ -109,6 +113,20 @@ def main() -> int:
     new_ta_out = ddk111_fields(ddk111, "out", "rgxkickta3d")
     require({"bbCommittedRefCountsTA", "bbCommittedRefCounts3D"} <= old_ta_out - new_ta_out,
             "DDK 1.10 TA3D output refcount fields differ from DDK 1.11")
+
+    old_create_transfer = ddk110_fields(tq, "PVRSRV_BRIDGE_IN_RGXCREATETRANSFERCONTEXT")
+    new_create_transfer = ddk111_fields(ddk111, "in", "rgxcreatetransfercontext")
+    require(old_create_transfer == {"ui32Priority", "ui32FrameworkCmdize",
+                                    "psFrameworkCmd", "hPrivData"},
+            "DDK 1.10 transfer-context create payload has four fields")
+    require(new_create_transfer - old_create_transfer == {"ui32PackedCCBSizeU8888"},
+            "DDK 1.11 transfer-context create adds packed CCB size")
+    require("struct ddk110_in_rgxcreatetransfercontext" in ddk110_bridge
+            and "ui32PackedCCBSizeU8888" not in ddk110_bridge,
+            "production transfer-context bridge uses the DDK 1.10 payload")
+    require("struct ddk110_fwif_cmd_transfer" in ddk110_transfer
+            and "sizeof(struct ddk110_fwif_cmd_transfer) == 0x110" in ddk110_transfer,
+            "production transfer command uses the 272-byte DDK 1.10 layout")
 
     old_transfer = ddk110_fields(tq, "PVRSRV_BRIDGE_IN_RGXSUBMITTRANSFER")
     new_transfer = ddk111_fields(ddk111, "in", "rgxsubmittransfer")
