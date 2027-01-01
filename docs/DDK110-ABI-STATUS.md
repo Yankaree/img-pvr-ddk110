@@ -33,6 +33,13 @@ DDK 1.10 register-block sizes from firmware DWARF:
 - `RGXFWIF_CDM_REGISTERS_CSWITCH`: 56 B (`0x38`).
 - `RGXFWIF_CDM_USRM_CONFIG`: 16 B (`0x10`).
 
+### Compute command: confirmed DDK 1.10 layout
+
+`RGXFWIF_CMD_COMPUTE` is 144 bytes (`0x90`): `sCDMRegs` at `0x00` (56 B), `sCDMRegsCSwitch` at `0x38` (56 B), `sCDMUSRMConfig` at `0x70` (16 B), then flags at `0x80`, max deadline at `0x84`, and frame number at `0x88`.
+
+The seven CDM register slots are `CDM_CTRL_STREAM_BASE`, `TPU_BORDER_COLOUR_TABLE`, `COMPUTE_THREAD_BARRIER`, `PDS_CTRL`, `TPU_YUV_CSC_COEFFICIENTS`, `TPU`, and `TPU_ARRAYS_CDM`. The seven context-switch slots are `CDM_CONTEXT_STATE_BASE_ADDR`, `CDM_CONTEXT_PDS0`, `CDM_CONTEXT_PDS1`, `CDM_TERMINATE_PDS`, `CDM_TERMINATE_PDS1`, `CDM_RESUME_PDS0`, and `CDM_RESUME_PDS1`. The USRM config contains `PDS_MAX_TEMP` and `PDS_MIN_ATTR`.
+
+The DDK 1.10 create-compute-context bridge has no static-state pointer fields. Mesa's generic static compute state therefore cannot be passed through the DDK 1.10 create bridge as it is in DDK 1.11; supported PDS context-switch values must be copied into each DDK 1.10 `CMD_COMPUTE`. The exact `PDS_MAX_TEMP`/`PDS_MIN_ATTR` values and the source of the additional CDM register values are still unresolved. They must not be guessed from DDK 1.11's `num_temp_regions`.
 ### Transfer register block: confirmed DDK 1.10 layout
 
 The DDK 1.10 `RGXFWIF_TRANSFERREGISTERS` DWARF layout has 24 64-bit members at offsets `0x00` through `0xb8`, followed by `uTransReg_PBE_WORDX_MRTY[9]` at `0xc0`. Total: `0x108` bytes.
@@ -43,7 +50,7 @@ The 24 leading members, in order, are:
 
 The DDK 1.11 port instead declares a 200-byte transfer register block with 14 leading 32-bit fields and a different 64-bit tail. Its command structure is 208 bytes. Do not reuse the DDK 1.11 transfer packer or struct as the DDK 1.10 wire layout.
 
-The repository now has `pvr_rogue_fwif_ddk110.h`, modeling all four DDK 1.10 command structures and their TA, 3D, transfer, and compute register blocks with compile-time size/offset assertions. `pvr_srv_bridge_ddk110.h` also models the DDK 1.10 transfer, render, and compute bridge payloads with ARM64 packed-size assertions. Only the transfer create-context payload is wired into the live bridge wrapper so far; render and compute bridge declarations are not yet active. `pvr_arch_srv_job_transfer.c` now packs the existing KMD stream into the DDK 1.10 slots: PDS and PBE values remain 64-bit, 32-bit stream registers are zero-extended into their 64-bit firmware slots, and `ISP_RGN` is copied from its serialized stream word. Fields absent from the KMD stream are zeroed by command initialization. The GE8320 single-core feature assumption is asserted.
+The repository now has `pvr_rogue_fwif_ddk110.h`, modeling all four DDK 1.10 command structures and their TA, 3D, transfer, and compute register blocks with compile-time size/offset assertions. `pvr_srv_bridge_ddk110.h` models the DDK 1.10 transfer, render, and compute bridge payloads with ARM64 packed-size assertions. Transfer and compute create/destroy/kick wrappers now have a `PVR_SRV_DDK110` selection path; the default build remains on DDK 1.11. The DDK 1.10 compute path is not runtime-ready: its command packer still emits the DDK 1.11 64-byte command, and the static compute state has not yet been moved into the DDK 1.10 per-kick context-switch block. `pvr_arch_srv_job_transfer.c` packs the existing KMD stream into the DDK 1.10 slots: PDS and PBE values remain 64-bit, 32-bit stream registers are zero-extended into their 64-bit firmware slots, and `ISP_RGN` is copied from its serialized stream word. Fields absent from the KMD stream are zeroed by command initialization. The GE8320 single-core feature assumption is asserted.
 
 The DDK 1.10 generated `RGXCreateTransferContext` bridge input has four fields and does not contain `ui32PackedCCBSizeU8888`, unlike DDK 1.11. Its destroy command is index 1 in both versions and has an 8-byte input handle plus a 4-byte error output. The DDK 1.10 bridge header now asserts both payload sizes. The transfer-context create/destroy wrappers select DDK 1.10 payloads only when `PVR_SRV_DDK110` is defined; the default build retains the DDK 1.11 payloads so the baseline remains intact. The legacy `RGXSubmitTransfer` payload remains shared and is still used for submission.
 
@@ -63,7 +70,7 @@ The CI audit also detects the known DDK 1.10 versus 1.11 differences in render-c
 ## Validation status and limits
 
 - The DDK 1.11 ARMv7 and ARM64 baseline build passed before the Android API target adjustment.
-- The DDK 1.10 source-level ABI audit passes on both `main` and the temporary workflow branch. It checks pinned source headers, shared command indices, selected field deltas, and the GE8320 BVNC.
+- The DDK 1.10 source-level ABI audit passes on `main`. It checks pinned source headers, shared command indices, selected field deltas, and the GE8320 BVNC.
 - ARM64 disassembly of the device's `libsrv_um.so` independently confirms the DDK 1.10 sizes of `CMDTA` (280 B), `CMD3D` (664 B), and `CMD_COMPUTE` (144 B).
 - ARM64 confirmation of `CMDTRANSFER` is still pending. Its 272-byte size is currently supported by the firmware DWARF evidence.
 - CI compiles `ci/ddk110_fwif_layout.c` with native `cc`, including both production DDK 1.10 headers. It statically checks all four command layouts, all register-block sizes, and the packed render/compute/transfer bridge payload sizes. This does not prove runtime compatibility, pointer conversion, or GPU execution.
