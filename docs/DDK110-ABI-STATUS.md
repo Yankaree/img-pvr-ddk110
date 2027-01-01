@@ -43,6 +43,10 @@ The 24 leading members, in order, are:
 
 The DDK 1.11 port instead declares a 200-byte transfer register block with 14 leading 32-bit fields and a different 64-bit tail. Its command structure is 208 bytes. Do not reuse the DDK 1.11 transfer packer or struct as the DDK 1.10 wire layout.
 
+The repository now has `pvr_rogue_fwif_ddk110.h`, with the transfer register block modeled field-by-field and compile-time size/offset assertions. `pvr_arch_srv_job_transfer.c` now packs the existing KMD stream into the DDK 1.10 slots: PDS and PBE values remain 64-bit, 32-bit stream registers are zero-extended into their 64-bit firmware slots, and `ISP_RGN` is copied from its serialized stream word. Fields absent from the KMD stream are zeroed by command initialization. The GE8320 single-core feature assumption is asserted.
+
+The DDK 1.10 generated `RGXCreateTransferContext` bridge input has four fields and does not contain `ui32PackedCCBSizeU8888`, unlike DDK 1.11. The transfer-context creation wrapper now uses the DDK 1.10 payload in `pvr_srv_bridge_ddk110.h`. The legacy `RGXSubmitTransfer` payload remains shared and is still used for submission.
+
 ## Bridge ABI findings
 
 The pinned DDK 1.10 reference and the repository's DDK 1.11 declarations have matching command indices for the shared commands checked by CI:
@@ -62,12 +66,12 @@ The CI audit also detects the known DDK 1.10 versus 1.11 differences in render-c
 - The DDK 1.10 source-level ABI audit passes on both `main` and the temporary workflow branch. It checks pinned source headers, shared command indices, selected field deltas, and the GE8320 BVNC.
 - ARM64 disassembly of the device's `libsrv_um.so` independently confirms the DDK 1.10 sizes of `CMDTA` (280 B), `CMD3D` (664 B), and `CMD_COMPUTE` (144 B).
 - ARM64 confirmation of `CMDTRANSFER` is still pending. Its 272-byte size is currently supported by the firmware DWARF evidence.
-- CI now compiles `ci/ddk110_fwif_layout.c` with native `cc` and static-asserts the reconstructed command sizes and selected offsets. The TA, 3D, and compute register blocks are opaque size-preserving arrays in this contract; the transfer register block is modeled field-by-field from DWARF. This does not prove runtime compatibility, pointer conversion, or GPU execution.
-- The current build is being retargeted from Android API 29 to API 28 to match the device's Android 9 userspace. The API 28 baseline build result is pending.
+- CI compiles `ci/ddk110_fwif_layout.c` with native `cc`; its transfer assertions now include the production DDK 1.10 header rather than a duplicate test-only declaration. The TA, 3D, and compute register blocks remain opaque size-preserving arrays in this contract. This does not prove runtime compatibility, pointer conversion, or GPU execution.
+- The Android API 28 ARMv7 and ARM64 baseline build passed at commit `8d3e67eae1545a219ba0098b1d14c792199e5c22`. A new ARMv7/ARM64 build including the DDK 1.10 transfer changes is running; it is a compile/package check, not a runtime pass.
 
 ## Next implementation gates
 
-1. Finish the ARM64 transfer-command cross-check if the corresponding vendor function is available in the symbol table/disassembly.
-2. Reconstruct and statically assert the DDK 1.10 command and register layouts before using them in Mesa code.
-3. Port the render, compute, and transfer packers to the DDK 1.10 register layouts. Preserve the legacy bridge commands and exact kernel-side payload layouts.
-4. Run ARM64 and ARMv7 build checks, then device smoke tests. A successful compile is not a runtime pass.
+1. Finish the transfer compile check and review the DDK 1.10 context-create/submit bridge payloads against the pinned generated kernel headers.
+2. Port the TA and 3D command packers and their context/kick bridge payloads.
+3. Port the compute command packer and bridge payloads.
+4. Run ARM64 and ARMv7 builds, then staged device smoke tests. A successful compile is not a runtime pass.
