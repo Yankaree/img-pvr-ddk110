@@ -119,4 +119,58 @@ _Static_assert(sizeof(struct ddk110_in_rgxkickta3d) == 368,
 _Static_assert(sizeof(struct ddk110_out_rgxkickta3d) == 20,
                "DDK 1.10 RGXKickTA3D output ABI");
 
+#define DDK110_BRIDGE_RGXCMP_RGXCREATECOMPUTECONTEXT 0U
+#define DDK110_BRIDGE_RGXCMP_RGXKICKCDM 2U
+
+struct ddk110_in_rgxcreatecomputecontext {
+   uint32_t ui32Priority;
+   uint32_t ui32FrameworkCmdize;
+   uint64_t psFrameworkCmd;
+   uint64_t hPrivData;
+   uint64_t sResumeSignalAddr;
+} __attribute__((packed));
+
+struct ddk110_out_rgxcreatecomputecontext {
+   uint64_t hComputeContext;
+   uint32_t eError;
+} __attribute__((packed));
+
+struct ddk110_in_rgxkickcdm {
+   uint64_t hComputeContext;
+   uint32_t ui32ClientCacheOpSeqNum;
+   uint32_t ui32ClientFenceCount;
+   uint64_t phClientFenceUFOSyncPrimBlock;
+   uint64_t pui32ClientFenceOffset;
+   uint64_t pui32ClientFenceValue;
+   uint32_t ui32ClientUpdateCount;
+   uint64_t phClientUpdateUFOSyncPrimBlock;
+   uint64_t pui32ClientUpdateOffset;
+   uint64_t pui32ClientUpdateValue;
+   uint32_t ui32ServerSyncCount;
+   uint64_t pui32ServerSyncFlags;
+   uint64_t phServerSyncs;
+   int32_t hCheckFenceFd;
+   int32_t hUpdateTimeline;
+   uint64_t puiUpdateFenceName;
+   uint32_t ui32CmdSize;
+   uint64_t psDMCmd;
+   uint32_t ui32PDumpFlags;
+   uint32_t ui32ExtJobRef;
+   uint64_t ssRobustnessResetReason;
+} __attribute__((packed));
+
+struct ddk110_out_rgxkickcdm {
+   int32_t hUpdateFence;
+   uint32_t eError;
+} __attribute__((packed));
+
+_Static_assert(sizeof(struct ddk110_in_rgxcreatecomputecontext) == 32,
+               "DDK 1.10 RGXCreateComputeContext input ABI");
+_Static_assert(sizeof(struct ddk110_out_rgxcreatecomputecontext) == 12,
+               "DDK 1.10 RGXCreateComputeContext output ABI");
+_Static_assert(sizeof(struct ddk110_in_rgxkickcdm) == 132,
+               "DDK 1.10 RGXKickCDM input ABI");
+_Static_assert(sizeof(struct ddk110_out_rgxkickcdm) == 8,
+               "DDK 1.10 RGXKickCDM output ABI");
+
 #endif
