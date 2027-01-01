@@ -9,6 +9,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../src/imagination/vulkan/winsys/pvrsrvkm/fw-api/pvr_rogue_fwif_ddk110.h"
+
 struct ddk110_fwif_ufo {
    uint32_t addr;
    uint32_t value;
@@ -40,36 +42,6 @@ struct ddk110_fwif_cmd_3d {
    uint32_t max_deadline_ms;
 };
 
-struct ddk110_fwif_transfer_regs {
-   uint64_t isp_bgobjvals;
-   uint64_t isp_bgobjdepth;
-   uint64_t usc_pixel_output_ctrl;
-   uint64_t usc_clear_register[4];
-   uint64_t pds_bgnd0_base;
-   uint64_t pds_bgnd1_base;
-   uint64_t pds_bgnd2_base;
-   uint64_t pds_bgnd3_sizeinfo;
-   uint64_t tpu_border_colour_table;
-   uint64_t tpu_yuv_csc_coefficients;
-   uint64_t isp_render;
-   uint64_t isp_mtile_size;
-   uint64_t isp_mtile_base;
-   uint64_t isp_pixel_base;
-   uint64_t isp_render_origin;
-   uint64_t isp_ctl;
-   uint64_t isp_rgn;
-   uint64_t isp_aa;
-   uint64_t event_pixel_pds_info;
-   uint64_t event_pixel_pds_code;
-   uint64_t event_pixel_pds_data;
-   uint64_t pbe_wordx_mrty[9];
-};
-
-struct ddk110_fwif_cmd_transfer {
-   struct ddk110_fwif_transfer_regs regs;
-   uint32_t frame_num;
-   uint32_t flags;
-};
 
 struct ddk110_fwif_cmd_compute {
    uint64_t cdm_regs_opaque[0x38 / sizeof(uint64_t)];
