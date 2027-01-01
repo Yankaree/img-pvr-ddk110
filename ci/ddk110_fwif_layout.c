@@ -83,7 +83,7 @@ _Static_assert(offsetof(struct ddk110_fwif_transfer_regs, isp_bgobjdepth) == 0x0
                "DDK 1.10 transfer BGOBJDEPTH offset");
 _Static_assert(offsetof(struct ddk110_fwif_transfer_regs, usc_pixel_output_ctrl) == 0x10,
                "DDK 1.10 transfer pixel output offset");
-_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, usc_clear_register) == 0x18,
+_Static_assert(offsetof(struct ddk110_fwif_transfer_regs, usc_clear_register0) == 0x18,
                "DDK 1.10 transfer clear-register array offset");
 _Static_assert(offsetof(struct ddk110_fwif_transfer_regs, pds_bgnd0_base) == 0x38,
                "DDK 1.10 transfer PDS background 0 offset");
