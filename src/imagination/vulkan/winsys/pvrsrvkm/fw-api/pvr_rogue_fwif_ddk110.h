@@ -179,6 +179,25 @@ _Static_assert(sizeof(struct ddk110_fwif_cdm_regs) == 0x38, "DDK 1.10 CDM regs s
 _Static_assert(sizeof(struct ddk110_fwif_cdm_regs_cswitch) == 0x38, "DDK 1.10 CDM CSwitch size");
 _Static_assert(sizeof(struct ddk110_fwif_cdm_usrm_config) == 0x10, "DDK 1.10 USRM config size");
 
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs, cdm_ctrl_stream_base) == 0x00, "CDM control stream base offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs, tpu_border_colour_table) == 0x08, "CDM border colour table offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs, compute_thread_barrier) == 0x10, "CDM thread barrier offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs, pds_ctrl) == 0x18, "CDM PDS control offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs, tpu_yuv_csc_coefficients) == 0x20, "CDM YUV CSC offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs, tpu) == 0x28, "CDM TPU offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs, tpu_arrays_cdm) == 0x30, "CDM TPU arrays offset");
+
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs_cswitch, cdm_context_state_base_addr) == 0x00, "CDM context state base offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs_cswitch, cdm_context_pds0) == 0x08, "CDM context PDS0 offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs_cswitch, cdm_context_pds1) == 0x10, "CDM context PDS1 offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs_cswitch, cdm_terminate_pds) == 0x18, "CDM terminate PDS offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs_cswitch, cdm_terminate_pds1) == 0x20, "CDM terminate PDS1 offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs_cswitch, cdm_resume_pds0) == 0x28, "CDM resume PDS0 offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_regs_cswitch, cdm_resume_pds1) == 0x30, "CDM resume PDS1 offset");
+
+_Static_assert(offsetof(struct ddk110_fwif_cdm_usrm_config, pds_max_temp) == 0x00, "CDM PDS max temp offset");
+_Static_assert(offsetof(struct ddk110_fwif_cdm_usrm_config, pds_min_attr) == 0x08, "CDM PDS min attr offset");
+
 _Static_assert(offsetof(struct ddk110_fwif_ta_regs, usc_g4) == 0x68, "TA USC G4 offset");
 _Static_assert(offsetof(struct ddk110_fwif_ta_regs_cswitch, ta_state) == 0x10, "TA CSwitch state offset");
 _Static_assert(offsetof(struct ddk110_fwif_ta_state, vdm_context_resume_task0) == 0x18, "TA resume task 0 offset");
