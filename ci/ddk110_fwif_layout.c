@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 #include "../src/imagination/vulkan/winsys/pvrsrvkm/fw-api/pvr_rogue_fwif_ddk110.h"
+#include "../src/imagination/vulkan/winsys/pvrsrvkm/pvr_srv_bridge_ddk110.h"
 
 _Static_assert(sizeof(struct ddk110_fwif_ufo) == 8, "DDK 1.10 UFO size");
 
