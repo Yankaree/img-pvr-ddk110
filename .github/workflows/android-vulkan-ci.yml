@@ -79,16 +79,32 @@ jobs:
           python -m pip install "meson>=1.4,<2" mako packaging pyyaml
           echo "$PWD/.ci-venv/bin" >> "$GITHUB_PATH"
 
+      - name: Install Android SDK cmdline-tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          cd "$SDK_ROOT/cmdline-tools"
+          wget -q "$CMDLINE_TOOLS_URL" -O cmdline-tools.zip
+          unzip -q cmdline-tools.zip
+          mv cmdline-tools latest
+          rm cmdline-tools.zip
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
       - name: Locate and install Android NDK r29
         shell: bash
         run: |
           set -euo pipefail
-          SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "::error::Android sdkmanager was not found on the runner."
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::Android sdkmanager not found at $SDKMANAGER"
             exit 1
           fi
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           NDK_PACKAGE="$("$SDKMANAGER" --list 2>/dev/null | awk -F'|' '/ndk;29\./ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}' | sort -V | tail -n1)"
           if [ -z "$NDK_PACKAGE" ]; then
             echo "::error::No Android NDK r29 package is available from the configured SDK repositories."
@@ -96,7 +112,7 @@ jobs:
           fi
           "$SDKMANAGER" --install "$NDK_PACKAGE"
           NDK_VERSION="${NDK_PACKAGE#ndk;}"
-          NDK_PATH="${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/$NDK_VERSION"
+          NDK_PATH="${ANDROID_HOME}/ndk/$NDK_VERSION"
           if [ ! -d "$NDK_PATH" ]; then
             echo "::error::NDK installation did not create $NDK_PATH"
             exit 1
@@ -179,16 +195,32 @@ jobs:
           python -m pip install "meson>=1.4,<2" mako packaging pyyaml
           echo "$PWD/.ci-venv/bin" >> "$GITHUB_PATH"
 
+      - name: Install Android SDK cmdline-tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          cd "$SDK_ROOT/cmdline-tools"
+          wget -q "$CMDLINE_TOOLS_URL" -O cmdline-tools.zip
+          unzip -q cmdline-tools.zip
+          mv cmdline-tools latest
+          rm cmdline-tools.zip
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
       - name: Locate and install Android NDK r29
         shell: bash
         run: |
           set -euo pipefail
-          SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "::error::Android sdkmanager was not found on the runner."
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "::error::Android sdkmanager not found at $SDKMANAGER"
             exit 1
           fi
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
           NDK_PACKAGE="$("$SDKMANAGER" --list 2>/dev/null | awk -F'|' '/ndk;29\./ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}' | sort -V | tail -n1)"
           if [ -z "$NDK_PACKAGE" ]; then
             echo "::error::No Android NDK r29 package is available from the configured SDK repositories."
@@ -196,7 +228,7 @@ jobs:
           fi
           "$SDKMANAGER" --install "$NDK_PACKAGE"
           NDK_VERSION="${NDK_PACKAGE#ndk;}"
-          NDK_PATH="${ANDROID_HOME:-/usr/local/lib/android/sdk}/ndk/$NDK_VERSION"
+          NDK_PATH="${ANDROID_HOME}/ndk/$NDK_VERSION"
           if [ ! -d "$NDK_PATH" ]; then
             echo "::error::NDK installation did not create $NDK_PATH"
             exit 1
