@@ -120,6 +120,11 @@ def main() -> int:
     require(old_transfer_out == new_transfer_out,
             "legacy DDK 1.10 and DDK 1.11 RGXSubmitTransfer output fields match")
 
+    new_transfer2 = ddk111_fields(ddk111, "in", "rgxsubmittransfer2")
+    require({"pui32ServerSyncCount", "pui32ServerSyncFlags", "phServerSync"}
+            == new_transfer - new_transfer2,
+            "DDK 1.11 SUBMITTRANSFER2 removes the three legacy server-sync fields")
+
     old_cdm = ddk110_fields(cmp, "PVRSRV_BRIDGE_IN_RGXKICKCDM")
     new_cdm = ddk111_fields(ddk111, "in", "rgxkickcdm")
     require("ssRobustnessResetReason" in old_cdm - new_cdm,
