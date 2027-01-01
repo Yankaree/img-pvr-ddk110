@@ -814,7 +814,7 @@ VkResult pvr_srv_rgx_create_transfer_context(int fd,
 
    int result = CALL(fd,
                      PVR_SRV_BRIDGE_RGXTQ,
-                     DDK111_BRIDGE_RGXTQ_RGXCREATETRANSFERCONTEXT,
+                     DDK110_BRIDGE_RGXTQ_RGXCREATETRANSFERCONTEXT,
                      &in,
                      &out);
    if (result || out.eError != PVR_SRV_OK) {
