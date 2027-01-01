@@ -88,6 +88,7 @@ def main() -> int:
         ("RGXTA3D", "RGXCREATERENDERCONTEXT", ta3d, "PVRSRV_BRIDGE_RGXTA3D_CMD_FIRST"),
         ("RGXTA3D", "RGXKICKTA3D", ta3d, "PVRSRV_BRIDGE_RGXTA3D_CMD_FIRST"),
         ("RGXCMP", "RGXKICKCDM", cmp, "PVRSRV_BRIDGE_RGXCMP_CMD_FIRST"),
+        ("RGXTQ", "RGXCREATETRANSFERCONTEXT", tq, "PVRSRV_BRIDGE_RGXTQ_CMD_FIRST"),
         ("RGXTQ", "RGXSUBMITTRANSFER", tq, "PVRSRV_BRIDGE_RGXTQ_CMD_FIRST"),
     ]:
         old_value = macro_value(legacy_source, f"PVRSRV_BRIDGE_{group}_{function}", first_macro)
@@ -121,6 +122,10 @@ def main() -> int:
             "DDK 1.10 transfer-context create payload has four fields")
     require(new_create_transfer - old_create_transfer == {"ui32PackedCCBSizeU8888"},
             "DDK 1.11 transfer-context create adds packed CCB size")
+    old_create_transfer_out = ddk110_fields(tq, "PVRSRV_BRIDGE_OUT_RGXCREATETRANSFERCONTEXT")
+    new_create_transfer_out = ddk111_fields(ddk111, "out", "rgxcreatetransfercontext")
+    require(old_create_transfer_out == new_create_transfer_out,
+            "DDK 1.10 and DDK 1.11 transfer-context create outputs match")
     require("struct ddk110_in_rgxcreatetransfercontext" in ddk110_bridge
             and "ui32PackedCCBSizeU8888" not in ddk110_bridge,
             "production transfer-context bridge uses the DDK 1.10 payload")
