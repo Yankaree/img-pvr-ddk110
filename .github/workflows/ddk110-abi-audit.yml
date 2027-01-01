@@ -13,6 +13,7 @@ on:
     paths:
       - 'src/imagination/vulkan/winsys/pvrsrvkm/pvr_srv_bridge_ddk111.h'
       - 'ci/audit_ddk_abi.py'
+      - 'ci/ddk110_fwif_layout.c'
       - '.github/workflows/ddk110-abi-audit.yml'
   workflow_dispatch:
 
