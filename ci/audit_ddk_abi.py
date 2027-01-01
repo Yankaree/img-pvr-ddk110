@@ -29,21 +29,21 @@ def require(condition: bool, message: str) -> None:
     print("PASS:", message)
 
 def field_names(body: str) -> set[str]:
-    body = re.sub(r"/\\*.*?\\*/|//[^\\n]*", "", body, flags=re.S)
+    body = re.sub(r"/\*.*?\*/|//[^\n]*", "", body, flags=re.S)
     result = set()
     for declaration in body.split(";"):
         declaration = declaration.strip()
         if not declaration:
             continue
-        match = re.search(r"([A-Za-z_]\\w*)\\s*(?:\\[[^\\]]*\\])?$", declaration)
+        match = re.search(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?$", declaration)
         if match:
             result.add(match.group(1))
     return result
 
 def ddk110_fields(source: str, typedef_name: str) -> set[str]:
-    pattern = (r"typedef\\s+struct\\s+" + re.escape(typedef_name)
-               + r"_TAG\\s*\\{(.*?)\\}\\s*__attribute__\\s*\\(\\(\\s*packed\\s*\\)\\)\\s*"
-               + re.escape(typedef_name) + r"\\s*;")
+    pattern = (r"typedef\s+struct\s+" + re.escape(typedef_name)
+               + r"_TAG\s*\{(.*?)\}\s*__attribute__\s*\(\(\s*packed\s*\)\)\s*"
+               + re.escape(typedef_name) + r"\s*;")
     match = re.search(pattern, source, re.S)
     if not match:
         raise RuntimeError(f"cannot locate DDK 1.10 structure {typedef_name}")
@@ -51,22 +51,22 @@ def ddk110_fields(source: str, typedef_name: str) -> set[str]:
 
 def ddk111_fields(source: str, direction: str, function: str) -> set[str]:
     name = f"ddk111_{direction}_{function.lower()}"
-    pattern = (r"struct\\s+" + re.escape(name)
-               + r"\\s*\\{(.*?)\\}\\s*__attribute__\\s*\\(\\(\\s*packed\\s*\\)\\)\\s*;")
+    pattern = (r"struct\s+" + re.escape(name)
+               + r"\s*\{(.*?)\}\s*__attribute__\s*\(\(\s*packed\s*\)\)\s*;")
     match = re.search(pattern, source, re.S)
     if not match:
         raise RuntimeError(f"cannot locate DDK 1.11 structure {name}")
     return field_names(match.group(1))
 
 def macro_value(source: str, macro: str, first_macro: str | None = None) -> int:
-    match = re.search(r"^\\s*#define\\s+" + re.escape(macro) + r"\\s+([^\\s/]+)", source, re.M)
+    match = re.search(r"^\s*#define\s+" + re.escape(macro) + r"\s+([^\s/]+)", source, re.M)
     if not match:
         raise RuntimeError(f"missing bridge command macro {macro}")
     value = match.group(1).removesuffix("U")
     if value.isdigit():
         return int(value)
     if first_macro and value.startswith(first_macro + "+"):
-        first = re.search(r"^\\s*#define\\s+" + re.escape(first_macro) + r"\\s+(\\d+)", source, re.M)
+        first = re.search(r"^\s*#define\s+" + re.escape(first_macro) + r"\s+(\d+)", source, re.M)
         if first:
             return int(first.group(1)) + int(value.split("+", 1)[1])
     raise RuntimeError(f"cannot evaluate {macro}: {value}")
