@@ -887,7 +887,7 @@ srv_geometry_cmd_ddk110_init(const struct pvr_winsys_render_submit_info *submit_
    /* Command trailer */
    cmd->flags = DDK111_FWIF_TAFLAGS_UNKNOWN_20;
    cmd->frame_num = submit_info->job_num;
-   cmd->hw_rt_data = hw_rt_data;
+   cmd->hwrt_data = hw_rt_data;
    cmd->max_deadline_ms = 0;
    cmd->brn61484_66333_live_rt = 0;
    cmd->vdm_context_state_resume_addr = 0;
@@ -898,7 +898,7 @@ srv_geometry_cmd_ddk110_init(const struct pvr_winsys_render_submit_info *submit_
    if (state->flags.is_last_geometry)
       cmd->flags |= ROGUE_FWIF_TAFLAGS_LASTKICK;
 
-   cmd->partial_render_ta_3d_fence.ufo_addr =
+   cmd->partial_render_ta_3d_fence.addr =
       pvr_srv_sync_prim_get_fw_addr(sync_prim);
    cmd->partial_render_ta_3d_fence.value = sync_prim->value;
 }
@@ -968,11 +968,11 @@ pvr_srv_fragment_cmd_ddk110_stream_load(struct ddk110_fwif_cmd_3d *const cmd,
    stream_ptr += 4U * 2U;
 
    STATIC_ASSERT(ARRAY_SIZE(regs->usc_clear_register) == 8U);
-   STATIC_ASSERT(sizeof(regs->usc_clear_register[0]) == sizeof(uint32_t));
+   STATIC_ASSERT(sizeof(regs->usc_clear_register[0]) == sizeof(uint64_t));
    memcpy(regs->usc_clear_register,
           stream_ptr,
           sizeof(regs->usc_clear_register));
-   stream_ptr += 8U;
+   stream_ptr += 8U * 2U;
 
    regs->usc_pixel_output_ctrl = *stream_ptr;
    stream_ptr += pvr_cmd_length(CR_USC_PIXEL_OUTPUT_CTRL);
@@ -1060,7 +1060,7 @@ srv_fragment_cmd_ddk110_init(struct ddk110_fwif_cmd_3d *cmd,
    cmd->regs.tpu_yuv_csc_coefficients = pvr_srv_ddk111_yuv_csc_table(srv_ws);
    cmd->regs.event_pixel_pds_code = pvr_srv_ddk111_eot_pds_code(srv_ws);
    cmd->regs.event_pixel_pds_data = 0;
-   cmd->hw_rt_data = hw_rt_data;
+   cmd->hwrt_data = hw_rt_data;
 
    ext_stream_offset = pvr_srv_fragment_cmd_ddk110_stream_load(cmd,
                                                                state->fw_stream,
