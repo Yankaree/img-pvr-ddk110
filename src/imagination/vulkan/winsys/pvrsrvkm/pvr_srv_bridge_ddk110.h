@@ -8,6 +8,17 @@
 #include <stdint.h>
 
 #define DDK110_BRIDGE_RGXTQ_RGXCREATETRANSFERCONTEXT 0U
+#define DDK110_BRIDGE_RGXTQ_RGXDESTROYTRANSFERCONTEXT 1U
+struct ddk110_in_rgxdestroytransfercontext {
+   uint64_t hTransferContext;
+} __attribute__((packed));
+struct ddk110_out_rgxdestroytransfercontext {
+   int32_t eError;
+} __attribute__((packed));
+_Static_assert(sizeof(struct ddk110_in_rgxdestroytransfercontext) == 8,
+               "DDK 1.10 RGXDestroyTransferContext input ABI");
+_Static_assert(sizeof(struct ddk110_out_rgxdestroytransfercontext) == 4,
+               "DDK 1.10 RGXDestroyTransferContext output ABI");
 struct ddk110_in_rgxcreatetransfercontext {
    uint32_t ui32Priority;
    uint32_t ui32FrameworkCmdize;
