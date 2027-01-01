@@ -79,6 +79,6 @@ The CI audit also detects the known DDK 1.10 versus 1.11 differences in render-c
 ## Next implementation gates
 
 1. Finish the transfer compile check, then run transfer-only device smoke tests.
-2. Port the compute command packer and wire its DDK 1.10 context-create/kick payloads.
+2. Port the compute command packer: move supported static PDS state into `sCDMRegsCSwitch`, and resolve `sCDMRegs` plus `sCDMUSRMConfig` values from DDK 1.10 evidence.
 3. Port the TA and 3D command packers and wire their DDK 1.10 context-create/kick payloads.
 4. Run ARM64 and ARMv7 builds, then staged device smoke tests. A successful compile is not a runtime pass.
