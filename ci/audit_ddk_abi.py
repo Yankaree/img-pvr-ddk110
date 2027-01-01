@@ -87,6 +87,7 @@ def main() -> int:
     for group, function, legacy_source, first_macro in [
         ("RGXTA3D", "RGXCREATERENDERCONTEXT", ta3d, "PVRSRV_BRIDGE_RGXTA3D_CMD_FIRST"),
         ("RGXTA3D", "RGXKICKTA3D", ta3d, "PVRSRV_BRIDGE_RGXTA3D_CMD_FIRST"),
+        ("RGXCMP", "RGXCREATECOMPUTECONTEXT", cmp, "PVRSRV_BRIDGE_RGXCMP_CMD_FIRST"),
         ("RGXCMP", "RGXKICKCDM", cmp, "PVRSRV_BRIDGE_RGXCMP_CMD_FIRST"),
         ("RGXTQ", "RGXCREATETRANSFERCONTEXT", tq, "PVRSRV_BRIDGE_RGXTQ_CMD_FIRST"),
         ("RGXTQ", "RGXSUBMITTRANSFER", tq, "PVRSRV_BRIDGE_RGXTQ_CMD_FIRST"),
@@ -148,6 +149,17 @@ def main() -> int:
             == new_transfer - new_transfer2,
             "DDK 1.11 SUBMITTRANSFER2 removes the three legacy server-sync fields")
 
+    old_compute_create = ddk110_fields(cmp, "PVRSRV_BRIDGE_IN_RGXCREATECOMPUTECONTEXT")
+    new_compute_create = ddk111_fields(ddk111, "in", "rgxcreatecomputecontext")
+    require(old_compute_create == {"ui32Priority", "ui32FrameworkCmdize",
+                                   "psFrameworkCmd", "hPrivData", "sResumeSignalAddr"},
+            "DDK 1.10 compute-context create has its legacy five-field payload")
+    require(new_compute_create - old_compute_create ==
+            {"ui32StaticComputecontextStateSize", "psStaticComputecontextState",
+             "ui32PackedCCBSizeU88"},
+            "DDK 1.11 compute-context create adds static state and packed CCB size")
+    require("struct ddk110_in_rgxcreatecomputecontext" in ddk110_bridge,
+            "production compute-context bridge uses DDK 1.10 payload")
     old_cdm = ddk110_fields(cmp, "PVRSRV_BRIDGE_IN_RGXKICKCDM")
     new_cdm = ddk111_fields(ddk111, "in", "rgxkickcdm")
     require("ssRobustnessResetReason" in old_cdm - new_cdm,
