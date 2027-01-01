@@ -66,7 +66,7 @@ LIB=src/imagination/vulkan/libvulkan_powervr_mesa.so
 for arch in $ARCHES; do
    case "$arch" in
       armv7) CC=armv7a-linux-androideabi29 FAMILY=arm CPU=armv7 ;;
-      arm64) CC=aarch64-linux-android29 FAMILY=aarch64 CPU=aarch64 ;;
+      arm64) CC=aarch64-linux-android28 FAMILY=aarch64 CPU=aarch64 ;;
       *) echo "error: unknown arch $arch (armv7 or arm64)" >&2; exit 1 ;;
    esac
    if [ ! -x "$BIN/$CC-clang" ]; then
@@ -99,7 +99,7 @@ EOF
    if [ ! -f "$BUILD/build.ninja" ]; then
       meson setup "$BUILD" --cross-file "$BUILD/cross.ini" \
          -Dbuildtype=debugoptimized -Db_ndebug=true \
-         -Dplatforms=android -Dplatform-sdk-version=29 -Dandroid-stub=true -Dandroid-strict=false \
+         -Dplatforms=android -Dplatform-sdk-version=28 -Dandroid-stub=true -Dandroid-strict=false \
          -Dgallium-drivers= -Dvulkan-drivers=imagination -Dimagination-srv=true \
          -Dmesa-clc=system -Dprecomp-compiler=system -Dllvm=disabled -Dzstd=disabled \
          -Dglx=disabled -Degl=disabled -Dgbm=disabled -Dopengl=false -Dgles1=disabled \
