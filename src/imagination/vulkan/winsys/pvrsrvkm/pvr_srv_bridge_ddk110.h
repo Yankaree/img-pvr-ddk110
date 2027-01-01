@@ -6,6 +6,8 @@
 #ifndef PVR_SRV_BRIDGE_DDK110_H
 #define PVR_SRV_BRIDGE_DDK110_H
 #include <stdint.h>
+
+#define DDK110_BRIDGE_RGXTQ_RGXCREATETRANSFERCONTEXT 0U
 struct ddk110_in_rgxcreatetransfercontext {
    uint32_t ui32Priority;
    uint32_t ui32FrameworkCmdize;
