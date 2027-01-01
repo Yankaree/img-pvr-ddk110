@@ -74,7 +74,7 @@ The CI audit also detects the known DDK 1.10 versus 1.11 differences in render-c
 - ARM64 disassembly of the device's `libsrv_um.so` independently confirms the DDK 1.10 sizes of `CMDTA` (280 B), `CMD3D` (664 B), and `CMD_COMPUTE` (144 B).
 - ARM64 confirmation of `CMDTRANSFER` is still pending. Its 272-byte size is currently supported by the firmware DWARF evidence.
 - CI compiles `ci/ddk110_fwif_layout.c` with native `cc`, including both production DDK 1.10 headers. It statically checks all four command layouts, all register-block sizes, and the packed render/compute/transfer bridge payload sizes. This does not prove runtime compatibility, pointer conversion, or GPU execution.
-- The Android API 28 ARMv7 and ARM64 baseline build passed at commit `8d3e67eae1545a219ba0098b1d14c792199e5c22`. A new ARMv7/ARM64 build including the DDK 1.10 transfer changes and production headers is running; it is a compile/package check, not a runtime pass.
+- The Android API 28 ARMv7 and ARM64 baseline build passed at commit `8d3e67eae1545a219ba0098b1d14c792199e5c22`. A new ARMv7/ARM64 baseline build at `79f23cc71201be5d16d3ff07b2f10f7cbbdc8e1c` is running. It compiles the default DDK 1.11 path after adding conditional DDK 1.10 transfer and compute bridge wrappers; it is a compile/package check, not a runtime pass.
 
 ## Next implementation gates
 
