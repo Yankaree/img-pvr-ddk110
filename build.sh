@@ -65,7 +65,7 @@ export PATH
 LIB=src/imagination/vulkan/libvulkan_powervr_mesa.so
 for arch in $ARCHES; do
    case "$arch" in
-      armv7) CC=armv7a-linux-androideabi29 FAMILY=arm CPU=armv7 ;;
+      armv7) CC=armv7a-linux-androideabi28 FAMILY=arm CPU=armv7 ;;
       arm64) CC=aarch64-linux-android28 FAMILY=aarch64 CPU=aarch64 ;;
       *) echo "error: unknown arch $arch (armv7 or arm64)" >&2; exit 1 ;;
    esac
