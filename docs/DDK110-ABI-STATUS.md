@@ -62,7 +62,7 @@ The CI audit also detects the known DDK 1.10 versus 1.11 differences in render-c
 - The DDK 1.10 source-level ABI audit passes on both `main` and the temporary workflow branch. It checks pinned source headers, shared command indices, selected field deltas, and the GE8320 BVNC.
 - ARM64 disassembly of the device's `libsrv_um.so` independently confirms the DDK 1.10 sizes of `CMDTA` (280 B), `CMD3D` (664 B), and `CMD_COMPUTE` (144 B).
 - ARM64 confirmation of `CMDTRANSFER` is still pending. Its 272-byte size is currently supported by the firmware DWARF evidence.
-- The source-level CI audit is not a compiler-verified layout test and does not prove runtime compatibility, pointer conversion, or GPU execution.
+- CI now compiles `ci/ddk110_fwif_layout.c` with native `cc` and static-asserts the reconstructed command sizes and selected offsets. The TA, 3D, and compute register blocks are opaque size-preserving arrays in this contract; the transfer register block is modeled field-by-field from DWARF. This does not prove runtime compatibility, pointer conversion, or GPU execution.
 - The current build is being retargeted from Android API 29 to API 28 to match the device's Android 9 userspace. The API 28 baseline build result is pending.
 
 ## Next implementation gates
