@@ -796,6 +796,7 @@ VkResult pvr_srv_rgx_create_transfer_context(int fd,
                                              void **const transfer_context_out)
 {
 #if defined(PVR_SRV_DDK110)
+   (void)packed_ccb_size_u8888;
    struct ddk110_in_rgxcreatetransfercontext in = {
       .ui32Priority = priority,
       .ui32FrameworkCmdize = RF_CMD_SIZE(reset_framework_cmd_size),
