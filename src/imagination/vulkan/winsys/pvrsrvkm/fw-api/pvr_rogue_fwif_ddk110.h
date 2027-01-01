@@ -31,11 +31,19 @@ struct ddk110_fwif_ta_regs {
    uint32_t padding;
 };
 
+struct ddk110_fwif_ta_state {
+   uint64_t vdm_context_store_task0;
+   uint64_t vdm_context_store_task1;
+   uint64_t vdm_context_store_task2;
+   uint64_t vdm_context_resume_task0;
+   uint64_t vdm_context_resume_task1;
+   uint64_t vdm_context_resume_task2;
+};
+
 struct ddk110_fwif_ta_regs_cswitch {
    uint64_t vdm_context_state_base_addr;
    uint64_t ta_context_state_base_addr;
-   /* Two hardware contexts, six 64-bit state registers each. */
-   uint64_t ta_state[2][6];
+   struct ddk110_fwif_ta_state ta_state[2];
 };
 
 struct ddk110_fwif_3d_regs {
@@ -173,6 +181,7 @@ _Static_assert(sizeof(struct ddk110_fwif_cdm_usrm_config) == 0x10, "DDK 1.10 USR
 
 _Static_assert(offsetof(struct ddk110_fwif_ta_regs, usc_g4) == 0x68, "TA USC G4 offset");
 _Static_assert(offsetof(struct ddk110_fwif_ta_regs_cswitch, ta_state) == 0x10, "TA CSwitch state offset");
+_Static_assert(offsetof(struct ddk110_fwif_ta_state, vdm_context_resume_task0) == 0x18, "TA resume task 0 offset");
 _Static_assert(offsetof(struct ddk110_fwif_3d_regs, isp_mtile_base) == 0x48, "3D MTILE base offset");
 _Static_assert(offsetof(struct ddk110_fwif_3d_regs, event_pixel_pds_code) == 0x100, "3D event PDS code offset");
 _Static_assert(offsetof(struct ddk110_fwif_3d_regs, pbe_word) == 0x120, "3D PBE array offset");
