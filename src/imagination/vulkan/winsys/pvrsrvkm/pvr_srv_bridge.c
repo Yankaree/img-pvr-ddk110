@@ -783,8 +783,7 @@ VkResult pvr_srv_physmem_export_dmabuf(int fd, void *pmr, int *const fd_out)
    return VK_SUCCESS;
 }
 
-/* 1.11 has no transfer context flags or robustness address, and does not hand back the
- * client and USC PMRs. */
+/* DDK 1.10's transfer-context bridge has no flags, robustness, or PMR output fields. */
 VkResult pvr_srv_rgx_create_transfer_context(int fd,
                                              uint32_t priority,
                                              uint32_t reset_framework_cmd_size,
