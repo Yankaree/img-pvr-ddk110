@@ -15,6 +15,7 @@ DDK111_HEADER = "src/imagination/vulkan/winsys/pvrsrvkm/pvr_srv_bridge_ddk111.h"
 HEADERS = {
     "rgxta3d": "generated/rgxta3d_bridge/common_rgxta3d_bridge.h",
     "rgxcmp": "generated/rgxcmp_bridge/common_rgxcmp_bridge.h",
+    "rgxtq": "generated/rgxtq_bridge/common_rgxtq_bridge.h",
     "bvnc": "hwdefs/km/rgx_bvnc_table_km.h",
 }
 
@@ -75,6 +76,7 @@ def main() -> int:
     ddk111 = open(DDK111_HEADER, encoding="utf-8").read()
     ta3d = fetch(DDK110_ROOT + HEADERS["rgxta3d"])
     cmp = fetch(DDK110_ROOT + HEADERS["rgxcmp"])
+    tq = fetch(DDK110_ROOT + HEADERS["rgxtq"])
     bvnc = fetch(DDK110_ROOT + HEADERS["bvnc"])
     require("22.87.104.18" in bvnc, "pinned DDK 1.10 reference contains GE8320 BVNC 22.87.104.18")
 
@@ -82,6 +84,7 @@ def main() -> int:
         ("RGXTA3D", "RGXCREATERENDERCONTEXT", ta3d, "PVRSRV_BRIDGE_RGXTA3D_CMD_FIRST"),
         ("RGXTA3D", "RGXKICKTA3D", ta3d, "PVRSRV_BRIDGE_RGXTA3D_CMD_FIRST"),
         ("RGXCMP", "RGXKICKCDM", cmp, "PVRSRV_BRIDGE_RGXCMP_CMD_FIRST"),
+        ("RGXTQ", "RGXSUBMITTRANSFER", tq, "PVRSRV_BRIDGE_RGXTQ_CMD_FIRST"),
     ]:
         old_value = macro_value(legacy_source, f"PVRSRV_BRIDGE_{group}_{function}", first_macro)
         new_value = macro_value(ddk111, f"DDK111_BRIDGE_{group}_{function}")
@@ -106,6 +109,16 @@ def main() -> int:
     new_ta_out = ddk111_fields(ddk111, "out", "rgxkickta3d")
     require({"bbCommittedRefCountsTA", "bbCommittedRefCounts3D"} <= old_ta_out - new_ta_out,
             "DDK 1.10 TA3D output refcount fields differ from DDK 1.11")
+
+    old_transfer = ddk110_fields(tq, "PVRSRV_BRIDGE_IN_RGXSUBMITTRANSFER")
+    new_transfer = ddk111_fields(ddk111, "in", "rgxsubmittransfer")
+    require(old_transfer == new_transfer,
+            "legacy DDK 1.10 and DDK 1.11 RGXSubmitTransfer input fields match")
+
+    old_transfer_out = ddk110_fields(tq, "PVRSRV_BRIDGE_OUT_RGXSUBMITTRANSFER")
+    new_transfer_out = ddk111_fields(ddk111, "out", "rgxsubmittransfer")
+    require(old_transfer_out == new_transfer_out,
+            "legacy DDK 1.10 and DDK 1.11 RGXSubmitTransfer output fields match")
 
     old_cdm = ddk110_fields(cmp, "PVRSRV_BRIDGE_IN_RGXKICKCDM")
     new_cdm = ddk111_fields(ddk111, "in", "rgxkickcdm")
