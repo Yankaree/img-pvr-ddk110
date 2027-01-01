@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ddk110-abi-audit-\${{ github.ref }}
+  group: ddk110-abi-audit-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
