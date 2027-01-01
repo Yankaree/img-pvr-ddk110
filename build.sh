@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build the PowerVR Vulkan driver for Android (API 29) and package it into dist/.
+# Build the PowerVR Vulkan driver for Android (API 28) and package it into dist/.
 #
 # usage: ./build.sh [path-to-android-ndk]
 #   The NDK can also come from ANDROID_NDK_HOME or ANDROID_NDK_ROOT. Linux only (WSL works): the
